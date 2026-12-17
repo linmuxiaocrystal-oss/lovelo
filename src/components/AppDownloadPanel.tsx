@@ -120,6 +120,11 @@ export function AppDownloadPanel({ env }: { env: ClientEnv }) {
           <span>备用下载（GitHub）</span>
           <ExternalLink className="w-3 h-3" />
         </a>
+
+        <div className="rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] px-3.5 py-2.5 text-xs text-[var(--ink-muted)] text-left leading-relaxed">
+          <span className="font-semibold text-[var(--ink)]">iPhone 用户：</span>
+          用手机扫码并在 Safari 打开，点击底部「分享」→「添加到主屏幕」即可像 App 一样使用。
+        </div>
       </div>
     );
   }
