@@ -62,7 +62,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.equal(health.ok, true);
   assert.equal(health.basePath, '/lovelo');
 
-  // 2. Invalid invite code rejected, valid invite code succeeds
+  // 2. Invalid invite code rejected; empty inviteCode (open registration) succeeds with 0 bows
   const alice = createCookieClient(baseUrl);
   const badReg = await alice('/api/auth/register', {
     method: 'POST',
@@ -81,11 +81,12 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
       username: 'alice_lo',
       password: 'password123',
       nickname: '爱丽丝',
-      inviteCode: 'LOVELO2026',
+      inviteCode: '',
     }),
   });
   assert.equal(goodReg.status, 201);
   assert.equal(goodReg.json.user.nickname, '爱丽丝');
+  assert.equal(goodReg.json.user.bows, 0);
   const setCookieHeader = goodReg.headers.get('set-cookie') || '';
   assert.match(setCookieHeader, /Path=\/lovelo/);
 
@@ -481,4 +482,77 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
 
   const adminDeleteNote = await demo(`/api/feedback/${demoFbId}`, { method: 'DELETE' });
   assert.equal(adminDeleteNote.status, 200);
+
+  // 13. Universal invites + bow rewards (+5 inviter / +2 invitee) + admin adjustment
+  const momoCreateInv = await momo('/api/invites', {
+    method: 'POST',
+    body: JSON.stringify({ max_uses: 5, note: '桃桃的邀请码' }),
+  });
+  assert.equal(momoCreateInv.status, 201);
+  const momoCode = momoCreateInv.json.invite.code;
+
+  // Non-admin cannot toggle someone else's invite code
+  const forbidToggle = await momo('/api/invites/LOVELO2026', {
+    method: 'PATCH',
+    body: JSON.stringify({ is_active: false }),
+  });
+  assert.equal(forbidToggle.status, 403);
+
+  // New user registers with momo's invite code
+  const riko = createCookieClient(baseUrl);
+  const rikoReg = await riko('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: 'riko_lo',
+      password: 'password123',
+      nickname: '莉可',
+      inviteCode: momoCode,
+    }),
+  });
+  assert.equal(rikoReg.status, 201);
+  assert.equal(rikoReg.json.user.bows, 2);
+  const rikoId = rikoReg.json.user.id;
+
+  // Inviter (momo) got +5 bows & invitee (riko) got +2 bows, and both are now friends
+  const momoBows = await momo('/api/bows/transactions');
+  assert.equal(momoBows.status, 200);
+  assert.equal(momoBows.json.bows, 5);
+  assert.ok(momoBows.json.transactions.some((t) => t.reason === 'invite_reward' && t.delta === 5));
+
+  const rikoBows = await riko('/api/bows/transactions');
+  assert.equal(rikoBows.status, 200);
+  assert.equal(rikoBows.json.bows, 2);
+  assert.ok(rikoBows.json.transactions.some((t) => t.reason === 'invitee_reward' && t.delta === 2));
+
+  const rikoFriends = await riko('/api/friends');
+  assert.equal(rikoFriends.status, 200);
+  assert.ok(rikoFriends.json.friends.some((f) => f.user.username === 'momo'));
+
+  // Admin sees all invites with ?scope=all
+  const allInvites = await demo('/api/invites?scope=all');
+  assert.equal(allInvites.status, 200);
+  assert.ok(allInvites.json.invites.some((i) => i.code === 'LOVELO2026'));
+  assert.ok(allInvites.json.invites.some((i) => i.code === momoCode && i.creator_nickname === '桃桃布丁'));
+
+  // Admin adjusts riko's bows (+3 -> 5, prevents negative, -2 -> 3)
+  const addBows = await demo(`/api/admin/users/${rikoId}/bows`, {
+    method: 'POST',
+    body: JSON.stringify({ delta: 3, note: '活动加赠' }),
+  });
+  assert.equal(addBows.status, 200);
+  assert.equal(addBows.json.user.bows, 5);
+  assert.equal(addBows.json.user.inviter_nickname, '桃桃布丁');
+
+  const overDeduct = await demo(`/api/admin/users/${rikoId}/bows`, {
+    method: 'POST',
+    body: JSON.stringify({ delta: -10, note: '测试超额扣减' }),
+  });
+  assert.equal(overDeduct.status, 400);
+
+  const subBows = await demo(`/api/admin/users/${rikoId}/bows`, {
+    method: 'POST',
+    body: JSON.stringify({ delta: -2, note: '兑换扣减' }),
+  });
+  assert.equal(subBows.status, 200);
+  assert.equal(subBows.json.user.bows, 3);
 });

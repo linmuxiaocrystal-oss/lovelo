@@ -26,7 +26,7 @@ const registerSchema = z.object({
     .regex(/^[a-zA-Z0-9_]+$/, '用户名仅支持英文字母、数字和下划线'),
   password: z.string().min(6, '密码至少需要 6 位').max(64, '密码长度过长'),
   nickname: z.string().trim().min(1, '请填写昵称').max(24, '昵称不能超过 24 个字符'),
-  inviteCode: z.string().trim().min(1, '请填写邀请码'),
+  inviteCode: z.string().trim().max(32).optional().default(''),
 });
 
 const loginSchema = z.object({
@@ -75,21 +75,27 @@ export function createAuthRouter(db: Db, basePath: string) {
     }
 
     const { username, password, nickname } = parsed.data;
-    const inviteCode = parsed.data.inviteCode.toUpperCase();
+    const rawInvite = parsed.data.inviteCode.trim().toUpperCase();
 
-    const invite = db
-      .prepare('SELECT * FROM invite_codes WHERE UPPER(code) = ?')
-      .get(inviteCode) as
-      | { code: string; max_uses: number; used_count: number; is_active: number }
+    let invite:
+      | { code: string; created_by: number | null; max_uses: number; used_count: number; is_active: number }
       | undefined;
 
-    if (!invite || invite.is_active !== 1) {
-      res.status(400).json({ error: '邀请码无效或已停用，请向管理员索取有效邀请码' });
-      return;
-    }
-    if (invite.used_count >= invite.max_uses) {
-      res.status(400).json({ error: '该邀请码使用次数已满' });
-      return;
+    if (rawInvite) {
+      invite = db
+        .prepare('SELECT * FROM invite_codes WHERE UPPER(code) = ?')
+        .get(rawInvite) as
+        | { code: string; created_by: number | null; max_uses: number; used_count: number; is_active: number }
+        | undefined;
+
+      if (!invite || invite.is_active !== 1) {
+        res.status(400).json({ error: '邀请码无效或已停用，留空可直接注册' });
+        return;
+      }
+      if (invite.used_count >= invite.max_uses) {
+        res.status(400).json({ error: '该邀请码使用次数已满，留空可直接注册' });
+        return;
+      }
     }
 
     const existing = db.prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?)').get(username);
@@ -103,19 +109,71 @@ export function createAuthRouter(db: Db, basePath: string) {
     const shareSlug = generateShareSlug(db, username);
     const passwordHash = hashPassword(password);
 
+    const inviterRow = invite?.created_by
+      ? (db.prepare('SELECT id, nickname, bows FROM users WHERE id = ?').get(invite.created_by) as
+          | { id: number; nickname: string; bows: number }
+          | undefined)
+      : undefined;
+
+    const initialBows = invite && inviterRow ? 2 : 0;
+
     db.exec('BEGIN');
     try {
       const insertRes = db
         .prepare(
           `INSERT INTO users (
             username, password_hash, nickname, avatar_url, bio, role,
-            friend_code, share_slug, public_share_enabled, hide_prices_from_friends, is_demo, created_at
-          ) VALUES (?, ?, ?, '', '', 'user', ?, ?, 1, 0, 0, ?)`,
+            friend_code, share_slug, public_share_enabled, hide_prices_from_friends,
+            is_demo, bows, invited_by, invite_code_used, created_at
+          ) VALUES (?, ?, ?, '', '', 'user', ?, ?, 1, 0, 0, ?, ?, ?, ?)`,
         )
-        .run(username.toLowerCase(), passwordHash, nickname, friendCode, shareSlug, now);
+        .run(
+          username.toLowerCase(),
+          passwordHash,
+          nickname,
+          friendCode,
+          shareSlug,
+          initialBows,
+          inviterRow ? inviterRow.id : null,
+          invite ? invite.code : '',
+          now,
+        );
 
       const userId = Number(insertRes.lastInsertRowid);
-      db.prepare('UPDATE invite_codes SET used_count = used_count + 1 WHERE code = ?').run(invite.code);
+
+      if (invite) {
+        db.prepare('UPDATE invite_codes SET used_count = used_count + 1 WHERE code = ?').run(invite.code);
+        if (inviterRow && inviterRow.id !== userId) {
+          const inviterNextBows = (Number(inviterRow.bows) || 0) + 5;
+          db.prepare('UPDATE users SET bows = ? WHERE id = ?').run(inviterNextBows, inviterRow.id);
+
+          db.prepare(
+            `INSERT INTO bow_transactions (
+              user_id, delta, balance_after, reason, note, related_user_id, invite_code, created_at
+            ) VALUES (?, 5, ?, 'invite_reward', ?, ?, ?, ?)`,
+          ).run(inviterRow.id, inviterNextBows, `邀请 ${nickname} 注册`, userId, invite.code, now);
+
+          db.prepare(
+            `INSERT INTO bow_transactions (
+              user_id, delta, balance_after, reason, note, related_user_id, invite_code, created_at
+            ) VALUES (?, 2, ?, 'invitee_reward', ?, ?, ?, ?)`,
+          ).run(userId, initialBows, `填写 ${inviterRow.nickname} 的邀请码注册`, inviterRow.id, invite.code, now);
+
+          const existingFriend = db
+            .prepare(
+              `SELECT id FROM friendships
+               WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)`,
+            )
+            .get(inviterRow.id, userId, userId, inviterRow.id);
+          if (!existingFriend) {
+            db.prepare(
+              `INSERT INTO friendships (requester_id, addressee_id, status, created_at)
+               VALUES (?, ?, 'accepted', ?)`,
+            ).run(inviterRow.id, userId, now);
+          }
+        }
+      }
+
       db.exec('COMMIT');
 
       const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as unknown as UserRow;
@@ -241,6 +299,115 @@ export function createAuthRouter(db: Db, basePath: string) {
       db.exec('ROLLBACK');
       throw err;
     }
+  });
+
+  router.get('/invites', requireAuth, (req: AuthedRequest, res) => {
+    const isAdmin = req.user!.role === 'admin';
+    const scope = typeof req.query.scope === 'string' ? req.query.scope : 'mine';
+
+    if (isAdmin && scope === 'all') {
+      const rows = db
+        .prepare(
+          `SELECT i.*, u.nickname AS creator_nickname
+           FROM invite_codes i
+           LEFT JOIN users u ON u.id = i.created_by
+           ORDER BY i.created_at DESC`,
+        )
+        .all();
+      res.json({ invites: rows });
+      return;
+    }
+
+    const rows = db
+      .prepare(
+        `SELECT i.*, u.nickname AS creator_nickname
+         FROM invite_codes i
+         LEFT JOIN users u ON u.id = i.created_by
+         WHERE i.created_by = ?
+         ORDER BY i.created_at DESC`,
+      )
+      .all(req.user!.id);
+    res.json({ invites: rows });
+  });
+
+  router.post('/invites', requireAuth, (req: AuthedRequest, res) => {
+    const parsed = inviteCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || '邀请码参数有误' });
+      return;
+    }
+
+    const code = (
+      parsed.data.code || `LO-${crypto.randomBytes(3).toString('hex')}`
+    ).toUpperCase();
+
+    const exists = db.prepare('SELECT 1 FROM invite_codes WHERE UPPER(code) = ?').get(code);
+    if (exists) {
+      res.status(409).json({ error: '该邀请码已存在，请换一个' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO invite_codes (code, created_by, max_uses, used_count, note, is_active, created_at)
+       VALUES (?, ?, ?, 0, ?, 1, ?)`,
+    ).run(code, req.user!.id, parsed.data.max_uses, parsed.data.note, now);
+
+    const row = db
+      .prepare(
+        `SELECT i.*, u.nickname AS creator_nickname
+         FROM invite_codes i
+         LEFT JOIN users u ON u.id = i.created_by
+         WHERE i.code = ?`,
+      )
+      .get(code);
+    res.status(201).json({ invite: row });
+  });
+
+  router.patch('/invites/:code', requireAuth, (req: AuthedRequest, res) => {
+    const code = String(req.params.code).toUpperCase();
+    const existing = db
+      .prepare('SELECT * FROM invite_codes WHERE UPPER(code) = ?')
+      .get(code) as { code: string; created_by: number | null } | undefined;
+
+    if (!existing) {
+      res.status(404).json({ error: '未找到该邀请码' });
+      return;
+    }
+
+    if (req.user!.role !== 'admin' && existing.created_by !== req.user!.id) {
+      res.status(403).json({ error: '无权操作他人的邀请码' });
+      return;
+    }
+
+    const active = Boolean(req.body?.is_active);
+    db.prepare('UPDATE invite_codes SET is_active = ? WHERE code = ?').run(active ? 1 : 0, existing.code);
+    const row = db
+      .prepare(
+        `SELECT i.*, u.nickname AS creator_nickname
+         FROM invite_codes i
+         LEFT JOIN users u ON u.id = i.created_by
+         WHERE i.code = ?`,
+      )
+      .get(existing.code);
+    res.json({ invite: row });
+  });
+
+  router.get('/bows/transactions', requireAuth, (req: AuthedRequest, res) => {
+    const rows = db
+      .prepare(
+        `SELECT t.*, u.nickname AS related_nickname
+         FROM bow_transactions t
+         LEFT JOIN users u ON u.id = t.related_user_id
+         WHERE t.user_id = ?
+         ORDER BY t.id DESC
+         LIMIT 100`,
+      )
+      .all(req.user!.id);
+    res.json({
+      bows: Number(req.user!.bows) || 0,
+      transactions: rows,
+    });
   });
 
   router.get('/admin/invites', requireAdmin, (_req, res) => {

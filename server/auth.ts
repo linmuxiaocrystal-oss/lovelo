@@ -17,6 +17,9 @@ export interface UserRow {
   hide_prices_from_friends: number;
   is_demo: number;
   is_disabled: number;
+  bows: number;
+  invited_by?: number | null;
+  invite_code_used?: string;
   created_at: string;
 }
 
@@ -197,6 +200,7 @@ export function formatUserSelf(user: UserRow) {
     public_share_enabled: Boolean(user.public_share_enabled),
     hide_prices_from_friends: Boolean(user.hide_prices_from_friends),
     is_demo: Boolean(user.is_demo),
+    bows: Number(user.bows) || 0,
     created_at: user.created_at,
   };
 }

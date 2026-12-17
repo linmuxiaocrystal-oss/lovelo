@@ -14,6 +14,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { BowMark } from '../components/BowMark';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { LaceDivider } from '../components/LaceDivider';
 import { Layout } from '../components/Layout';
@@ -41,6 +42,9 @@ export function UsersAdminPage() {
   const [detailUser, setDetailUser] = useState<AdminUserRecord | null>(null);
   const [resetTarget, setResetTarget] = useState<AdminUserRecord | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [bowTarget, setBowTarget] = useState<AdminUserRecord | null>(null);
+  const [bowDelta, setBowDelta] = useState('5');
+  const [bowNote, setBowNote] = useState('');
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -124,6 +128,34 @@ export function UsersAdminPage() {
       setNewPassword('');
     } catch (err) {
       setError(err instanceof Error ? err.message : '重置密码失败');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAdjustBows = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!bowTarget) return;
+    const deltaNum = Number(bowDelta);
+    if (!Number.isInteger(deltaNum) || deltaNum === 0) {
+      setError('请输入非零整数（正数发放，负数扣减）');
+      return;
+    }
+    setBusyId(bowTarget.id);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.adminAdjustBows(bowTarget.id, deltaNum, bowNote.trim());
+      setUsers((prev) => prev.map((u) => (u.id === bowTarget.id ? res.user : u)));
+      if (detailUser?.id === bowTarget.id) setDetailUser(res.user);
+      setNotice(
+        `已为「${bowTarget.nickname}」${deltaNum > 0 ? '发放' : '扣减'} ${Math.abs(deltaNum)} 个蝴蝶结`,
+      );
+      setBowTarget(null);
+      setBowDelta('5');
+      setBowNote('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '调整蝴蝶结失败');
     } finally {
       setBusyId(null);
     }
@@ -273,7 +305,7 @@ export function UsersAdminPage() {
                           )}
                         </div>
                         <div className="text-xs text-[var(--ink-muted)] mt-1 tabular-nums">
-                          {u.friend_code} · 注册于 {u.created_at.slice(0, 10)} · 衣橱 {u.item_count} 件 · 穿搭 {u.coord_count} 套 · 亲友 {u.friend_count} 位
+                          {u.friend_code} · 蝴蝶结 {u.bows} · 衣橱 {u.item_count} 件 · 穿搭 {u.coord_count} 套 · 亲友 {u.friend_count} 位
                         </div>
                       </div>
                     </div>
@@ -299,6 +331,18 @@ export function UsersAdminPage() {
                     >
                       <KeyRound className="w-3.5 h-3.5 text-[var(--accent)]" />
                       重置密码
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBowTarget(u);
+                        setBowDelta('5');
+                        setBowNote('');
+                      }}
+                      className="btn-soft inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
+                    >
+                      <BowMark className="w-3.5 h-3.5" />
+                      调整蝴蝶结
                     </button>
                     {!isSelf && (
                       <>
@@ -437,6 +481,14 @@ export function UsersAdminPage() {
                   </div>
                 </div>
                 <div>
+                  <div className="text-[var(--ink-muted)]">当前蝴蝶结</div>
+                  <div className="font-semibold tabular-nums mt-0.5">{detailUser.bows} 个</div>
+                </div>
+                <div>
+                  <div className="text-[var(--ink-muted)]">邀请人</div>
+                  <div className="font-semibold mt-0.5">{detailUser.inviter_nickname || '自主注册'}</div>
+                </div>
+                <div>
                   <div className="text-[var(--ink-muted)]">注册时间</div>
                   <div className="font-medium tabular-nums mt-0.5">
                     {formatDateTime(detailUser.created_at)}
@@ -450,6 +502,76 @@ export function UsersAdminPage() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Adjust Bows Modal */}
+      {bowTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden">
+            <div className="bg-[var(--surface-soft)]">
+              <div className="px-6 py-4 flex items-center justify-between">
+                <h2 className="font-display text-xl font-bold">调整蝴蝶结</h2>
+                <button
+                  type="button"
+                  onClick={() => setBowTarget(null)}
+                  className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <LaceDivider />
+            </div>
+
+            <form onSubmit={handleAdjustBows} className="p-6 space-y-4">
+              <p className="text-xs text-[var(--ink-muted)]">
+                成员 <strong>{bowTarget.nickname}</strong> 当前有 <strong>{bowTarget.bows}</strong> 个蝴蝶结。正数发放、负数扣减。
+              </p>
+              <div>
+                <label className="block text-sm font-semibold mb-1">变动数量（整数）</label>
+                <input
+                  type="number"
+                  required
+                  step="1"
+                  value={bowDelta}
+                  onChange={(e) => setBowDelta(e.target.value)}
+                  placeholder="例如：5 或 -2"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-1">备注（选填）</label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={bowNote}
+                  onChange={(e) => setBowNote(e.target.value)}
+                  placeholder="例如：活动奖励 / 兑换消耗"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBowTarget(null)}
+                  className="btn-soft px-4 py-2 rounded-full text-sm font-semibold cursor-pointer"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  disabled={busyId === bowTarget.id}
+                  className="btn-primary px-5 py-2 rounded-full text-sm font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  确认调整
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

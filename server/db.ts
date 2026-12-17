@@ -25,8 +25,25 @@ export function createDatabase(dbPath: string): Db {
       hide_prices_from_friends INTEGER NOT NULL DEFAULT 0,
       is_demo INTEGER NOT NULL DEFAULT 0,
       is_disabled INTEGER NOT NULL DEFAULT 0,
+      bows INTEGER NOT NULL DEFAULT 0,
+      invited_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      invite_code_used TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS bow_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      delta INTEGER NOT NULL,
+      balance_after INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      related_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      invite_code TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_bow_tx_user ON bow_transactions(user_id, id DESC);
 
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
@@ -164,6 +181,15 @@ export function createDatabase(dbPath: string): Db {
   const userCols = db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>;
   if (!userCols.some((c) => c.name === 'is_disabled')) {
     db.exec('ALTER TABLE users ADD COLUMN is_disabled INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!userCols.some((c) => c.name === 'bows')) {
+    db.exec('ALTER TABLE users ADD COLUMN bows INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!userCols.some((c) => c.name === 'invited_by')) {
+    db.exec('ALTER TABLE users ADD COLUMN invited_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  }
+  if (!userCols.some((c) => c.name === 'invite_code_used')) {
+    db.exec("ALTER TABLE users ADD COLUMN invite_code_used TEXT NOT NULL DEFAULT ''");
   }
 
   return db;

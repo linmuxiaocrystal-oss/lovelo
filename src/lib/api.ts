@@ -12,6 +12,7 @@ export interface UserSelf {
   public_share_enabled: boolean;
   hide_prices_from_friends: boolean;
   is_demo: boolean;
+  bows: number;
   created_at: string;
 }
 
@@ -129,12 +130,26 @@ export interface FriendRequestEntry {
 
 export interface InviteCodeRow {
   code: string;
+  created_by?: number | null;
   max_uses: number;
   used_count: number;
   note: string;
   is_active: number;
   created_at: string;
   creator_nickname?: string;
+}
+
+export interface BowTransaction {
+  id: number;
+  user_id: number;
+  delta: number;
+  balance_after: number;
+  reason: 'invite_reward' | 'invitee_reward' | 'admin_adjust' | string;
+  note: string;
+  related_user_id: number | null;
+  related_nickname?: string | null;
+  invite_code: string;
+  created_at: string;
 }
 
 export interface CatalogItem {
@@ -168,6 +183,8 @@ export interface AdminUserRecord {
   hide_prices_from_friends: boolean;
   is_demo: boolean;
   is_disabled: boolean;
+  bows: number;
+  inviter_nickname: string | null;
   created_at: string;
   item_count: number;
   public_item_count: number;
@@ -222,7 +239,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     }),
-  register: (payload: { username: string; password: string; nickname: string; inviteCode: string }) =>
+  register: (payload: { username: string; password: string; nickname: string; inviteCode?: string }) =>
     request<{ user: UserSelf }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -237,6 +254,21 @@ export const api = {
     request<{ ok: boolean; removedItems: number; removedCoords: number }>('/auth/clear-demo', {
       method: 'POST',
     }),
+
+  listMyInvites: (scope: 'mine' | 'all' = 'mine') =>
+    request<{ invites: InviteCodeRow[] }>(`/invites?scope=${scope}`),
+  createMyInvite: (payload: { code?: string; max_uses: number; note: string }) =>
+    request<{ invite: InviteCodeRow }>('/invites', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  toggleMyInvite: (code: string, is_active: boolean) =>
+    request<{ invite: InviteCodeRow }>(`/invites/${encodeURIComponent(code)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_active }),
+    }),
+  listBowTransactions: () =>
+    request<{ bows: number; transactions: BowTransaction[] }>('/bows/transactions'),
 
   listInvites: () => request<{ invites: InviteCodeRow[] }>('/admin/invites'),
   createInvite: (payload: { code?: string; max_uses: number; note: string }) =>
@@ -383,6 +415,11 @@ export const api = {
     request<{ ok: boolean }>(`/admin/users/${id}/reset-password`, {
       method: 'POST',
       body: JSON.stringify({ newPassword }),
+    }),
+  adminAdjustBows: (id: number, delta: number, note = '') =>
+    request<{ user: AdminUserRecord; transaction: BowTransaction }>(`/admin/users/${id}/bows`, {
+      method: 'POST',
+      body: JSON.stringify({ delta, note }),
     }),
   adminDeleteUser: (id: number) =>
     request<{ ok: boolean }>(`/admin/users/${id}`, { method: 'DELETE' }),

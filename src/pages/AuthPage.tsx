@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CameoBrand, CornerFlourishes, PearlDivider } from '../components/DollhouseDecor';
 import { LaceDivider } from '../components/LaceDivider';
 import { useAuth } from '../context/AuthContext';
@@ -8,11 +8,13 @@ import { api } from '../lib/api';
 export function AuthPage() {
   const { setUser } = useAuth();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [searchParams] = useSearchParams();
+  const initialInvite = (searchParams.get('invite') || '').trim().toUpperCase();
+  const [mode, setMode] = useState<'login' | 'register'>(() => (initialInvite ? 'register' : 'login'));
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
+  const [inviteCode, setInviteCode] = useState(initialInvite);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -80,7 +82,7 @@ export function AuthPage() {
                   : 'text-[var(--ink-muted)]'
               }`}
             >
-              邀请码注册
+              注册账号
             </button>
           </div>
 
@@ -131,13 +133,12 @@ export function AuthPage() {
 
             {mode === 'register' && (
               <div>
-                <label className="block text-sm font-semibold mb-1">邀请码</label>
+                <label className="block text-sm font-semibold mb-1">邀请码（选填）</label>
                 <input
                   type="text"
-                  required
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value)}
-                  placeholder="输入邀请码"
+                  placeholder="填好友邀请码可得 2 个蝴蝶结"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm uppercase"
                 />
               </div>

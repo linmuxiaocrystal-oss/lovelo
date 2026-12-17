@@ -17,6 +17,6 @@ LOVELO 是一款面向 Lolita 同好与亲友小圈子的衣橱管理应用，�
 - **安卓 App**：前往本仓库 [Releases](https://github.com/linmuxiaocrystal-oss/lovelo/releases/latest) 下载 `LOVELO-v1.0.0.apk`，下载后点击安装即可。
 - **iPhone 桌面版**：使用 Safari 浏览器打开网页 → 点击底部「分享」图标 → 选择「添加到主屏幕」。
 
-## 注册说明
+## 注册与蝴蝶结
 
-LOVELO 采用亲友邀请制，向你的圈子管理员获取邀请码即可注册账号使用。
+LOVELO 支持直接注册账号；若在注册时填写好友的邀请码，双方还可获得蝴蝶结奖励（邀请者 +5、新用户 +2），并自动互加亲友。

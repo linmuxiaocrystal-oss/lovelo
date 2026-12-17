@@ -14,6 +14,7 @@ import {
   Smartphone,
   Users,
 } from 'lucide-react';
+import { BowMark } from '../components/BowMark';
 import { CornerFlourishes, PearlDivider } from '../components/DollhouseDecor';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
@@ -90,6 +91,13 @@ export function ProfilePage() {
                   <span className="tabular-nums">好友码 {user.friend_code}</span>
                   {copiedCode ? <Check className="w-3.5 h-3.5 text-[#4F8B6D]" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
+                <Link
+                  to="/me/invites"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[var(--border-lace)] text-xs font-semibold text-[var(--accent-hover)] hover:bg-[var(--surface-soft)] transition-colors"
+                >
+                  <BowMark className="w-3.5 h-3.5" />
+                  <span className="tabular-nums">{user.bows ?? 0} 蝴蝶结</span>
+                </Link>
               </div>
             </div>
           </div>
@@ -179,34 +187,37 @@ export function ProfilePage() {
             <ChevronRight className="w-5 h-5 text-[var(--ink-muted)] shrink-0" />
           </Link>
 
-          {user.role === 'admin' && (
-            <>
-              <Link
-                to="/me/invites"
-                className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--surface-soft)] transition-colors"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <span className="w-9 h-9 rounded-2xl bg-[var(--surface-blush)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                    <KeyRound className="w-[18px] h-[18px]" />
-                  </span>
-                  <span className="font-semibold text-sm sm:text-base">亲友邀请码</span>
-                </div>
-                <ChevronRight className="w-5 h-5 text-[var(--ink-muted)] shrink-0" />
-              </Link>
+          <Link
+            to="/me/invites"
+            className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--surface-soft)] transition-colors"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <span className="w-9 h-9 rounded-2xl bg-[var(--surface-blush)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                <KeyRound className="w-[18px] h-[18px]" />
+              </span>
+              <span className="font-semibold text-sm sm:text-base">邀请与蝴蝶结</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs text-[var(--accent-hover)] font-semibold tabular-nums">
+                {user.bows ?? 0} 个
+              </span>
+              <ChevronRight className="w-5 h-5 text-[var(--ink-muted)]" />
+            </div>
+          </Link>
 
-              <Link
-                to="/me/users"
-                className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--surface-soft)] transition-colors"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <span className="w-9 h-9 rounded-2xl bg-[var(--surface-blush)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                    <Users className="w-[18px] h-[18px]" />
-                  </span>
-                  <span className="font-semibold text-sm sm:text-base">用户管理</span>
-                </div>
-                <ChevronRight className="w-5 h-5 text-[var(--ink-muted)] shrink-0" />
-              </Link>
-            </>
+          {user.role === 'admin' && (
+            <Link
+              to="/me/users"
+              className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--surface-soft)] transition-colors"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span className="w-9 h-9 rounded-2xl bg-[var(--surface-blush)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                  <Users className="w-[18px] h-[18px]" />
+                </span>
+                <span className="font-semibold text-sm sm:text-base">用户管理</span>
+              </div>
+              <ChevronRight className="w-5 h-5 text-[var(--ink-muted)] shrink-0" />
+            </Link>
           )}
 
           {shouldShowAppPromo() && (

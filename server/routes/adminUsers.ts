@@ -16,6 +16,8 @@ interface AdminUserQueryRow {
   hide_prices_from_friends: number;
   is_demo: number;
   is_disabled: number;
+  bows: number;
+  inviter_nickname: string | null;
   created_at: string;
   item_count: number;
   public_item_count: number;
@@ -34,6 +36,15 @@ const resetPasswordSchema = z.object({
   newPassword: z.string().min(6, '新密码至少需要 6 位').max(64, '密码长度过长'),
 });
 
+const adjustBowsSchema = z.object({
+  delta: z
+    .number()
+    .int('调整数量必须是整数')
+    .refine((n) => n !== 0, '调整数量不能为 0')
+    .refine((n) => Math.abs(n) <= 100000, '单次调整数量过大'),
+  note: z.string().trim().max(120, '备注不能超过 120 字').optional().default(''),
+});
+
 function formatAdminUser(row: AdminUserQueryRow) {
   return {
     id: row.id,
@@ -48,6 +59,8 @@ function formatAdminUser(row: AdminUserQueryRow) {
     hide_prices_from_friends: Boolean(row.hide_prices_from_friends),
     is_demo: Boolean(row.is_demo),
     is_disabled: Boolean(row.is_disabled),
+    bows: Number(row.bows) || 0,
+    inviter_nickname: row.inviter_nickname || null,
     created_at: row.created_at,
     item_count: Number(row.item_count) || 0,
     public_item_count: Number(row.public_item_count) || 0,
@@ -61,13 +74,15 @@ const ADMIN_USER_SELECT = `
   SELECT
     u.id, u.username, u.nickname, u.avatar_url, u.bio, u.role,
     u.friend_code, u.share_slug, u.public_share_enabled, u.hide_prices_from_friends,
-    u.is_demo, u.is_disabled, u.created_at,
+    u.is_demo, u.is_disabled, u.bows, u.created_at,
+    inv.nickname AS inviter_nickname,
     (SELECT COUNT(*) FROM wardrobe_items w WHERE w.user_id = u.id) AS item_count,
     (SELECT COUNT(*) FROM wardrobe_items w WHERE w.user_id = u.id AND w.is_private = 0) AS public_item_count,
     (SELECT COUNT(*) FROM coords c WHERE c.user_id = u.id) AS coord_count,
     (SELECT COUNT(*) FROM friendships f WHERE f.status = 'accepted' AND (f.requester_id = u.id OR f.addressee_id = u.id)) AS friend_count,
     (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS last_login_at
   FROM users u
+  LEFT JOIN users inv ON inv.id = u.invited_by
 `;
 
 export function createAdminUsersRouter(db: Db) {
@@ -194,6 +209,65 @@ export function createAdminUsersRouter(db: Db) {
     }
 
     res.json({ ok: true });
+  });
+
+  router.post('/admin/users/:id/bows', requireAdmin, (req: AuthedRequest, res) => {
+    const targetId = Number(req.params.id);
+    if (!Number.isInteger(targetId)) {
+      res.status(400).json({ error: '无效的用户编号' });
+      return;
+    }
+
+    const parsed = adjustBowsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || '调整参数有误' });
+      return;
+    }
+
+    const existing = db
+      .prepare('SELECT id, nickname, bows FROM users WHERE id = ?')
+      .get(targetId) as { id: number; nickname: string; bows: number } | undefined;
+
+    if (!existing) {
+      res.status(404).json({ error: '未找到该用户' });
+      return;
+    }
+
+    const { delta, note } = parsed.data;
+    const currentBows = Number(existing.bows) || 0;
+    const nextBows = currentBows + delta;
+    if (nextBows < 0) {
+      res.status(400).json({ error: `当前仅有 ${currentBows} 个蝴蝶结，不足以扣减 ${Math.abs(delta)} 个` });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const finalNote = note || (delta > 0 ? '管理员发放蝴蝶结' : '管理员扣减蝴蝶结');
+
+    db.exec('BEGIN');
+    let txId = 0;
+    try {
+      db.prepare('UPDATE users SET bows = ? WHERE id = ?').run(nextBows, targetId);
+      const txRes = db
+        .prepare(
+          `INSERT INTO bow_transactions (
+            user_id, delta, balance_after, reason, note, related_user_id, invite_code, created_at
+          ) VALUES (?, ?, ?, 'admin_adjust', ?, ?, '', ?)`,
+        )
+        .run(targetId, delta, nextBows, finalNote, req.user!.id, now);
+      txId = Number(txRes.lastInsertRowid);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    const updated = db
+      .prepare(`${ADMIN_USER_SELECT} WHERE u.id = ?`)
+      .get(targetId) as unknown as AdminUserQueryRow;
+    const tx = db.prepare('SELECT * FROM bow_transactions WHERE id = ?').get(txId);
+
+    res.json({ user: formatAdminUser(updated), transaction: tx });
   });
 
   router.delete('/admin/users/:id', requireAdmin, (req: AuthedRequest, res) => {
