@@ -12,6 +12,7 @@ const BRAND_ALIASES: Record<string, string[]> = {
   'Emily Temple Cute': ['etc'],
   'Moi-même-Moitié': ['mmm', 'moitie'],
   'Classical Puppets': ['cp'],
+  'Liz Lisa': ['lizlisa', 'll'],
 };
 
 interface AutocompleteInputProps {

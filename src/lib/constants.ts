@@ -97,6 +97,7 @@ export const LOLITA_BRANDS = [
   'PUTUMAYO',
   'axes femme kawaii',
   'Amavel',
+  'Liz Lisa',
   '仲夏物语',
   'Classical Puppets',
   '南鹿鸣',
