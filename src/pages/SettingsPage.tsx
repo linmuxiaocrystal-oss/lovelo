@@ -1,12 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ImagePlus, Trash2 } from 'lucide-react';
+import { AvatarCropModal } from '../components/AvatarCropModal';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { assetUrl } from '../lib/config';
-import { compressImageFile } from '../lib/imageCompress';
 
 export function SettingsPage() {
   const { user, setUser } = useAuth();
@@ -22,6 +22,8 @@ export function SettingsPage() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -31,14 +33,32 @@ export function SettingsPage() {
     setHidePrices(user.hide_prices_from_friends);
   }, [user]);
 
-  const handleAvatarUpload = async (files: FileList | null) => {
-    if (!files || !files[0]) return;
+  const handleAvatarSelect = (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    if (!picked.type.startsWith('image/')) {
+      setError('请选择图片文件');
+      return;
+    }
+    setError('');
+    setCropFile(picked);
+  };
+
+  const handleAvatarCropConfirm = async (croppedFile: File) => {
+    setUploadingAvatar(true);
+    setError('');
     try {
-      const compressed = await compressImageFile(files[0], 600, 0.85);
-      const urls = await api.uploadFiles([compressed]);
-      if (urls[0]) setAvatarUrl(urls[0]);
+      const urls = await api.uploadFiles([croppedFile]);
+      if (urls[0]) {
+        setAvatarUrl(urls[0]);
+        setCropFile(null);
+        setNotice('头像已裁剪，点击「保存设置」后生效');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : '头像上传失败');
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -127,7 +147,7 @@ export function SettingsPage() {
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => handleAvatarUpload(e.target.files)}
+                onChange={handleAvatarSelect}
                 className="hidden"
               />
             </label>
@@ -220,6 +240,14 @@ export function SettingsPage() {
             </button>
           </section>
         )}
+        <AvatarCropModal
+          file={cropFile}
+          uploading={uploadingAvatar}
+          onCancel={() => {
+            if (!uploadingAvatar) setCropFile(null);
+          }}
+          onConfirm={handleAvatarCropConfirm}
+        />
       </div>
     </Layout>
   );
