@@ -196,6 +196,22 @@ export interface AdminUserRecord {
 export type FeedbackCategory = 'suggestion' | 'bug' | 'catalog' | 'other';
 export type FeedbackStatus = 'unread' | 'read' | 'replied';
 
+export type AnnouncementTag = '版本更新' | '公告通知' | '活动福利';
+
+export interface AnnouncementRecord {
+  id: number;
+  title: string;
+  content: string;
+  tag: AnnouncementTag | string;
+  is_active: boolean;
+  revision: number;
+  created_by: number | null;
+  creator_nickname: string | null;
+  read_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface FeedbackMessage {
   id: number;
   user_id: number;
@@ -446,4 +462,37 @@ export const api = {
 
   deleteFeedback: (id: number) =>
     request<{ ok: boolean }>(`/feedback/${id}`, { method: 'DELETE' }),
+
+  getUnreadAnnouncements: () =>
+    request<{ announcements: AnnouncementRecord[] }>('/announcements/unread'),
+
+  markAnnouncementRead: (id: number) =>
+    request<{ ok: boolean }>(`/announcements/${id}/read`, { method: 'POST' }),
+
+  adminListAnnouncements: () =>
+    request<{ announcements: AnnouncementRecord[] }>('/admin/announcements'),
+
+  adminCreateAnnouncement: (payload: { title: string; content: string; tag: AnnouncementTag }) =>
+    request<{ announcement: AnnouncementRecord }>('/admin/announcements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateAnnouncement: (
+    id: number,
+    payload: {
+      title?: string;
+      content?: string;
+      tag?: AnnouncementTag;
+      is_active?: boolean;
+      repush?: boolean;
+    },
+  ) =>
+    request<{ announcement: AnnouncementRecord }>(`/admin/announcements/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  adminDeleteAnnouncement: (id: number) =>
+    request<{ ok: boolean }>(`/admin/announcements/${id}`, { method: 'DELETE' }),
 };

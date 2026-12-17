@@ -45,6 +45,28 @@ export function createDatabase(dbPath: string): Db {
 
     CREATE INDEX IF NOT EXISTS idx_bow_tx_user ON bow_transactions(user_id, id DESC);
 
+    CREATE TABLE IF NOT EXISTS announcements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL,
+      tag TEXT NOT NULL DEFAULT '公告通知',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      revision INTEGER NOT NULL DEFAULT 1,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS announcement_reads (
+      announcement_id INTEGER NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      read_revision INTEGER NOT NULL DEFAULT 1,
+      read_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (announcement_id, user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_announcements_active ON announcements(is_active, id DESC);
+
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

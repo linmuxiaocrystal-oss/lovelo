@@ -5,6 +5,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import helmet from 'helmet';
 import type { Db } from './db.js';
 import { createAdminUsersRouter } from './routes/adminUsers.js';
+import { createAnnouncementsRouter } from './routes/announcements.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createCatalogRouter } from './routes/catalog.js';
 import { createFeedbackRouter } from './routes/feedback.js';
@@ -40,6 +41,7 @@ export function createApp({ db, uploadsDir, basePath, clientDistDir }: CreateApp
 
   subRouter.use('/api', createAuthRouter(db, basePath));
   subRouter.use('/api', createAdminUsersRouter(db));
+  subRouter.use('/api', createAnnouncementsRouter(db));
   subRouter.use('/api', createCatalogRouter(db, uploadsDir));
   subRouter.use('/api', createFeedbackRouter(db));
   subRouter.use('/api', createUploadRouter(db, uploadsDir));

@@ -8,6 +8,7 @@ import {
   Image,
   KeyRound,
   LogOut,
+  Megaphone,
   MessageCircleHeart,
   Settings,
   Share2,
@@ -206,18 +207,33 @@ export function ProfilePage() {
           </Link>
 
           {user.role === 'admin' && (
-            <Link
-              to="/me/users"
-              className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--surface-soft)] transition-colors"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <span className="w-9 h-9 rounded-2xl bg-[var(--surface-blush)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                  <Users className="w-[18px] h-[18px]" />
-                </span>
-                <span className="font-semibold text-sm sm:text-base">用户管理</span>
-              </div>
-              <ChevronRight className="w-5 h-5 text-[var(--ink-muted)] shrink-0" />
-            </Link>
+            <>
+              <Link
+                to="/me/users"
+                className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--surface-soft)] transition-colors"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="w-9 h-9 rounded-2xl bg-[var(--surface-blush)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                    <Users className="w-[18px] h-[18px]" />
+                  </span>
+                  <span className="font-semibold text-sm sm:text-base">用户管理</span>
+                </div>
+                <ChevronRight className="w-5 h-5 text-[var(--ink-muted)] shrink-0" />
+              </Link>
+
+              <Link
+                to="/me/announcements"
+                className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--surface-soft)] transition-colors"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="w-9 h-9 rounded-2xl bg-[var(--surface-blush)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                    <Megaphone className="w-[18px] h-[18px]" />
+                  </span>
+                  <span className="font-semibold text-sm sm:text-base">公告管理</span>
+                </div>
+                <ChevronRight className="w-5 h-5 text-[var(--ink-muted)] shrink-0" />
+              </Link>
+            </>
           )}
 
           {shouldShowAppPromo() && (

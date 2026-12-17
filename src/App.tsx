@@ -1,8 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { AnnouncementModal } from './components/AnnouncementModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { BASE_PATH } from './lib/config';
 import { initNativeShell, minimizeNativeApp } from './lib/native';
+import { AnnouncementsAdminPage } from './pages/AnnouncementsAdminPage';
 import { AppDownloadPage } from './pages/AppDownloadPage';
 import { AuthPage } from './pages/AuthPage';
 import { CatalogPage } from './pages/CatalogPage';
@@ -64,6 +66,7 @@ export function App() {
     <AuthProvider>
       <BrowserRouter basename={BASE_PATH || '/'}>
         <NativeBridge />
+        <AnnouncementModal />
         <Routes>
           <Route
             path="/auth"
@@ -168,6 +171,14 @@ export function App() {
             element={
               <RequireAuth>
                 <UsersAdminPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/announcements"
+            element={
+              <RequireAuth>
+                <AnnouncementsAdminPage />
               </RequireAuth>
             }
           />

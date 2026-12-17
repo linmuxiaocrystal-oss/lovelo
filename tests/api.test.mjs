@@ -555,4 +555,65 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   });
   assert.equal(subBows.status, 200);
   assert.equal(subBows.json.user.bows, 3);
+
+  // 14. Admin announcements (publish, unread fetch, mark read, repush, deactivate, delete)
+  const anonAnn = await anon('/api/announcements/unread');
+  assert.equal(anonAnn.status, 401);
+
+  const nonAdminAnnCreate = await momo('/api/admin/announcements', {
+    method: 'POST',
+    body: JSON.stringify({ title: '越权测试', content: '不应成功' }),
+  });
+  assert.equal(nonAdminAnnCreate.status, 403);
+
+  const createAnn = await demo('/api/admin/announcements', {
+    method: 'POST',
+    body: JSON.stringify({
+      tag: '版本更新',
+      title: '新版本已上线',
+      content: '欢迎体验最新公告功能！',
+    }),
+  });
+  assert.equal(createAnn.status, 201);
+  const annId = createAnn.json.announcement.id;
+
+  // Normal user (momo) receives unread announcement
+  const momoUnread1 = await momo('/api/announcements/unread');
+  assert.equal(momoUnread1.status, 200);
+  assert.ok(momoUnread1.json.announcements.some((a) => a.id === annId && a.title === '新版本已上线'));
+
+  // momo marks it as read -> unread list clears and admin sees read_count === 1
+  const markRead = await momo(`/api/announcements/${annId}/read`, { method: 'POST' });
+  assert.equal(markRead.status, 200);
+
+  const momoUnread2 = await momo('/api/announcements/unread');
+  assert.equal(momoUnread2.json.announcements.some((a) => a.id === annId), false);
+
+  const adminListAnn = await demo('/api/admin/announcements');
+  assert.equal(adminListAnn.status, 200);
+  const annInAdmin = adminListAnn.json.announcements.find((a) => a.id === annId);
+  assert.equal(annInAdmin.read_count, 1);
+
+  // Admin repushes announcement -> momo sees it again
+  const repushRes = await demo(`/api/admin/announcements/${annId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ repush: true }),
+  });
+  assert.equal(repushRes.status, 200);
+  assert.equal(repushRes.json.announcement.revision, 2);
+
+  const momoUnread3 = await momo('/api/announcements/unread');
+  assert.ok(momoUnread3.json.announcements.some((a) => a.id === annId));
+
+  // Admin deactivates -> hidden from unread; then delete
+  const offRes = await demo(`/api/admin/announcements/${annId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ is_active: false }),
+  });
+  assert.equal(offRes.status, 200);
+  const momoUnread4 = await momo('/api/announcements/unread');
+  assert.equal(momoUnread4.json.announcements.some((a) => a.id === annId), false);
+
+  const delAnn = await demo(`/api/admin/announcements/${annId}`, { method: 'DELETE' });
+  assert.equal(delAnn.status, 200);
 });
