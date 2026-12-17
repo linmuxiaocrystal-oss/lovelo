@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="creamGlow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#FFF7F5"/>
+      <stop offset="100%" stop-color="#FCEEF2"/>
+    </radialGradient>
+    <pattern id="laceDots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1.4" fill="#FFFFFF" fill-opacity="0.85"/>
+    </pattern>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#C88B9D" flood-opacity="0.18"/>
+    </filter>
+    
+  </defs>
+  <rect width="600" height="600" fill="url(#creamGlow)"/>
+  <circle cx="300" cy="290" r="235" fill="#FFFFFF" fill-opacity="0.65" stroke="#F4D7E0" stroke-width="2" stroke-dasharray="6 6"/>
+  
+    <g filter="url(#softShadow)">
+      <!-- Mannequin stand -->
+      <rect x="294" y="455" width="12" height="75" rx="6" fill="#E6C6AE"/>
+      <ellipse cx="300" cy="532" rx="52" ry="10" fill="#E6C6AE"/>
+      <!-- Straps -->
+      <path d="M240 120 L255 182 L272 182 L262 120 Z" fill="#F9B8CB" stroke="#E094AC" stroke-width="1.5"/>
+      <path d="M360 120 L345 182 L328 182 L338 120 Z" fill="#F9B8CB" stroke="#E094AC" stroke-width="1.5"/>
+      <!-- Bodice -->
+      <path d="M242 180 Q300 198 358 180 L346 266 Q300 274 254 266 Z" fill="#FBC4D5" stroke="#DF93AA" stroke-width="1.8"/>
+      <path d="M276 188 L324 188 L318 265 L282 265 Z" fill="#FFF9F7" stroke="#F0D2DC" stroke-width="1.2"/>
+      <!-- Tiered Bell Skirt -->
+      <path d="M254 266 Q168 330 140 448 Q300 482 460 448 Q432 330 346 266 Z" fill="#FAD0DD" stroke="#E196AE" stroke-width="1.8"/>
+      <path d="M168 380 Q300 406 432 380 L452 444 Q300 476 148 444 Z" fill="url(#laceDots)"/>
+      <!-- Strawberries print dots -->
+      <g fill="#E65A7B">
+        <circle cx="215" cy="365" r="7"/><circle cx="265" cy="340" r="7"/><circle cx="335" cy="342" r="7"/>
+        <circle cx="385" cy="370" r="7"/><circle cx="240" cy="415" r="8"/><circle cx="305" cy="422" r="8"/><circle cx="362" cy="414" r="8"/>
+      </g>
+      <g fill="#7BB37A">
+        <circle cx="215" cy="357" r="3"/><circle cx="265" cy="332" r="3"/><circle cx="335" cy="334" r="3"/>
+        <circle cx="385" cy="362" r="3"/><circle cx="240" cy="407" r="3.5"/><circle cx="305" cy="414" r="3.5"/><circle cx="362" cy="406" r="3.5"/>
+      </g>
+      <path d="M146 446 Q157 472 168 446 Q179 472 190 446 Q201 472 212 446 Q223 472 234 446 Q245 472 256 446 Q267 472 278 446 Q289 472 300 446 Q311 472 322 446 Q333 472 344 446 Q355 472 366 446 Q377 472 388 446 Q399 472 410 446 Q421 472 432 446 Q443 472 454 446 L454 436 L146 436 Z" fill="#FFFDFC" stroke="#F0D0DA" stroke-width="1.4"/>
+      <g transform="translate(300,268) scale(1.15)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#B54B6A"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#B54B6A"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#D96B8A"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#D96B8A"/>
+    <circle cx="0" cy="1" r="6.5" fill="#B54B6A"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+      <g transform="translate(254,182) scale(0.55)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#B54B6A"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#B54B6A"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#D96B8A"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#D96B8A"/>
+    <circle cx="0" cy="1" r="6.5" fill="#B54B6A"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+      <g transform="translate(346,182) scale(0.55)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#B54B6A"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#B54B6A"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#D96B8A"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#D96B8A"/>
+    <circle cx="0" cy="1" r="6.5" fill="#B54B6A"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+    </g>
+  
+</svg>

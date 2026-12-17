@@ -1,0 +1,715 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowUpLeft, BookOpen, Check, ExternalLink, ImagePlus, Link2, Lock, Search, Trash2, X } from 'lucide-react';
+import { AutocompleteInput } from './AutocompleteInput';
+import { LaceDivider } from './LaceDivider';
+import { api, type CatalogItem, type WardrobeItem } from '../lib/api';
+import { assetUrl } from '../lib/config';
+import {
+  CATEGORIES,
+  COLOR_SWATCHES,
+  LOLITA_BRANDS,
+  PURCHASE_CHANNELS,
+  STATUS_OPTIONS,
+  STYLE_TAGS,
+} from '../lib/constants';
+import { compressImageFile } from '../lib/imageCompress';
+
+interface ItemFormModalProps {
+  initialItem?: WardrobeItem | null;
+  initialCatalogItem?: CatalogItem | null;
+  onClose: () => void;
+  onSaved: (item: WardrobeItem) => void;
+}
+
+type EntryMode = 'manual' | 'catalog' | 'link';
+
+export function ItemFormModal({
+  initialItem,
+  initialCatalogItem = null,
+  onClose,
+  onSaved,
+}: ItemFormModalProps) {
+  const isEdit = Boolean(initialItem);
+  const [entryMode, setEntryMode] = useState<EntryMode>('manual');
+
+  const [name, setName] = useState(initialItem?.name || initialCatalogItem?.name || '');
+  const [brand, setBrand] = useState(initialItem?.brand || initialCatalogItem?.brand || '');
+  const [category, setCategory] = useState(
+    initialItem?.category || initialCatalogItem?.category || 'JSK',
+  );
+  const [status, setStatus] = useState<WardrobeItem['status']>(initialItem?.status || 'owned');
+  const [color, setColor] = useState(initialItem?.color || initialCatalogItem?.color || '樱花粉');
+  const [size, setSize] = useState(initialItem?.size || '');
+  const [styleTag, setStyleTag] = useState(
+    initialItem?.style_tag || initialCatalogItem?.style_tag || '甜系',
+  );
+  const [channel, setChannel] = useState(initialItem?.channel || '');
+  const [depositPrice, setDepositPrice] = useState(
+    initialItem?.deposit_price !== null && initialItem?.deposit_price !== undefined
+      ? String(initialItem.deposit_price)
+      : '',
+  );
+  const [balancePrice, setBalancePrice] = useState(
+    initialItem?.balance_price !== null && initialItem?.balance_price !== undefined
+      ? String(initialItem.balance_price)
+      : '',
+  );
+  const [totalPrice, setTotalPrice] = useState(
+    initialItem?.total_price !== null && initialItem?.total_price !== undefined
+      ? String(initialItem.total_price)
+      : initialCatalogItem?.reference_price !== null &&
+          initialCatalogItem?.reference_price !== undefined
+        ? String(initialCatalogItem.reference_price)
+        : '',
+  );
+  const [balanceDueDate, setBalanceDueDate] = useState(initialItem?.balance_due_date || '');
+  const [purchaseDate, setPurchaseDate] = useState(initialItem?.purchase_date || '');
+  const [expectedShipDate, setExpectedShipDate] = useState(initialItem?.expected_ship_date || '');
+  const [images, setImages] = useState<string[]>(
+    initialItem?.images || initialCatalogItem?.images || [],
+  );
+  const [notes, setNotes] = useState(initialItem?.notes || '');
+  const [isPrivate, setIsPrivate] = useState(initialItem?.is_private || false);
+
+  const [catalogItemId, setCatalogItemId] = useState<number | null>(initialCatalogItem?.id ?? null);
+  const [appliedCatalogName, setAppliedCatalogName] = useState(initialCatalogItem?.name || '');
+  const [contributeToCatalog, setContributeToCatalog] = useState(false);
+
+  const [catalogQuery, setCatalogQuery] = useState('');
+  const [catalogList, setCatalogList] = useState<CatalogItem[]>([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(false);
+
+  const [loliUrl, setLoliUrl] = useState('');
+  const [importingLoli, setImportingLoli] = useState(false);
+
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (entryMode !== 'catalog') return;
+    let cancelled = false;
+    setLoadingCatalog(true);
+    api
+      .listCatalog({ q: catalogQuery })
+      .then((res) => {
+        if (!cancelled) setCatalogList(res.items);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingCatalog(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [entryMode, catalogQuery]);
+
+  const applyCatalogItem = (cat: CatalogItem) => {
+    setName(cat.name);
+    setBrand(cat.brand);
+    setCategory(cat.category);
+    if (cat.color) setColor(cat.color);
+    if (cat.style_tag) setStyleTag(cat.style_tag);
+    if (cat.reference_price !== null && totalPrice === '') {
+      setTotalPrice(String(cat.reference_price));
+    }
+    if (cat.images.length > 0) {
+      setImages((prev) => {
+        const merged = [...cat.images, ...prev.filter((u) => !cat.images.includes(u))];
+        return merged.slice(0, 12);
+      });
+    }
+    setCatalogItemId(cat.id);
+    setAppliedCatalogName(cat.name);
+    setContributeToCatalog(false);
+    setEntryMode('manual');
+  };
+
+  const handleImportLolibrary = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!loliUrl.trim()) return;
+    setImportingLoli(true);
+    setError('');
+    try {
+      const res = await api.importLolibraryUrls([loliUrl.trim()], true);
+      if (res.imported[0]?.item) {
+        applyCatalogItem(res.imported[0].item);
+        setLoliUrl('');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Lolibrary 链接解析失败');
+    } finally {
+      setImportingLoli(false);
+    }
+  };
+
+  const handleUpload = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setUploading(true);
+    setError('');
+    try {
+      const compressed = await Promise.all(Array.from(fileList).slice(0, 6).map((f) => compressImageFile(f)));
+      const urls = await api.uploadFiles(compressed);
+      setImages((prev) => [...prev, ...urls].slice(0, 12));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '上传图片失败');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const makeCover = (idx: number) => {
+    setImages((prev) => {
+      const next = [...prev];
+      const [picked] = next.splice(idx, 1);
+      return [picked, ...next];
+    });
+  };
+
+  const removeImage = (idx: number) => {
+    setImages((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const autoCalcTotal = () => {
+    const dep = parseFloat(depositPrice) || 0;
+    const bal = parseFloat(balancePrice) || 0;
+    if (dep > 0 || bal > 0) {
+      return String(Math.round((dep + bal) * 100) / 100);
+    }
+    return totalPrice;
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError('请填写裙子或单品的名称');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      const resolvedTotal =
+        totalPrice !== '' ? Number(totalPrice) : autoCalcTotal() !== '' ? Number(autoCalcTotal()) : null;
+      const payload = {
+        name: name.trim(),
+        brand: brand.trim(),
+        category,
+        status,
+        color,
+        size: size.trim(),
+        style_tag: styleTag,
+        channel: channel.trim(),
+        deposit_price: depositPrice !== '' ? Number(depositPrice) : null,
+        balance_price: balancePrice !== '' ? Number(balancePrice) : null,
+        total_price: resolvedTotal,
+        balance_due_date: balanceDueDate,
+        purchase_date: purchaseDate,
+        expected_ship_date: expectedShipDate,
+        images,
+        notes: notes.trim(),
+        is_private: isPrivate,
+        catalog_item_id: catalogItemId,
+        contribute_to_catalog: !isEdit && !isPrivate && !catalogItemId ? contributeToCatalog : false,
+      };
+
+      const res = isEdit
+        ? await api.updateItem(initialItem!.id, payload)
+        : await api.createItem(payload);
+      onSaved(res.item);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#3D242C]/35 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEdit ? '编辑衣橱单品' : '记入新单品'}
+    >
+      <div className="bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden">
+        <div className="bg-[var(--surface-soft)]">
+          <div className="px-6 py-4 flex items-center justify-between">
+            <h2 className="font-display text-xl font-bold text-[var(--ink)]">
+              {isEdit ? '编辑单品' : '新增单品'}
+            </h2>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center text-[var(--ink-muted)] cursor-pointer"
+              aria-label="关闭"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <LaceDivider />
+        </div>
+
+        <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
+          {/* 3-mode segmented switcher (Preset 2) */}
+          {!isEdit && (
+            <div className="grid grid-cols-3 p-1 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]">
+              {(
+                [
+                  ['manual', '手动录入'],
+                  ['catalog', '图鉴选款'],
+                  ['link', '链接导入'],
+                ] as const
+              ).map(([mode, label]) => {
+                const active = entryMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setEntryMode(mode);
+                    }}
+                    className={`py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-white text-[var(--accent-hover)] shadow-xs'
+                        : 'text-[var(--ink-muted)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {error && (
+            <div className="px-4 py-2.5 rounded-xl bg-[#FFF0F3] border border-[#F3B6C6] text-sm text-[#B83B5E]">
+              {error}
+            </div>
+          )}
+
+          {/* Mode: Catalog Picker */}
+          {!isEdit && entryMode === 'catalog' && (
+            <div className="space-y-3 py-1">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={catalogQuery}
+                  onChange={(e) => setCatalogQuery(e.target.value)}
+                  placeholder="搜款式名称或品牌，例如：草莓 / Angelic Pretty"
+                  className="w-full pl-9 pr-3.5 py-2.5 rounded-full border border-[var(--border-lace)] bg-[var(--surface-soft)] focus:bg-white text-sm focus:outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+
+              {loadingCatalog ? (
+                <div className="py-10 text-center text-sm text-[var(--ink-muted)]">加载中...</div>
+              ) : catalogList.length === 0 ? (
+                <div className="py-10 text-center space-y-2">
+                  <p className="text-sm text-[var(--ink-muted)]">暂无匹配款式</p>
+                  <button
+                    type="button"
+                    onClick={() => setEntryMode('manual')}
+                    className="btn-soft px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
+                  >
+                    回到手动录入
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[55dvh] overflow-y-auto pr-0.5">
+                  {catalogList.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => applyCatalogItem(cat)}
+                      className="p-2 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] hover:border-[var(--accent)] text-left cursor-pointer transition-colors space-y-1.5"
+                    >
+                      <div className="aspect-square rounded-xl overflow-hidden bg-white border border-[var(--border-lace)]">
+                        <img
+                          src={assetUrl(cat.images[0] || '/demo-assets/strawberry-jsk.svg')}
+                          alt={cat.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-muted)] truncate">
+                        {cat.brand || cat.category}
+                      </div>
+                      <div className="text-xs font-bold text-[var(--ink)] truncate">{cat.name}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Mode: Lolibrary URL Importer */}
+          {!isEdit && entryMode === 'link' && (
+            <form onSubmit={handleImportLolibrary} className="space-y-4 py-2">
+              <div className="p-4 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <Link2 className="w-4 h-4 text-[var(--accent)]" />
+                    <span>Lolibrary 链接</span>
+                  </div>
+                  <a
+                    href="https://lolibrary.org/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-soft inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0"
+                  >
+                    去 Lolibrary 找款
+                    <ExternalLink className="w-3 h-3 text-[var(--accent)]" />
+                  </a>
+                </div>
+                <input
+                  type="url"
+                  required
+                  value={loliUrl}
+                  onChange={(e) => setLoliUrl(e.target.value)}
+                  placeholder="粘贴 lolibrary.org 单品链接"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] bg-white text-sm focus:outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEntryMode('manual')}
+                  className="btn-soft px-4 py-2.5 rounded-full text-sm font-semibold cursor-pointer"
+                >
+                  返回表单
+                </button>
+                <button
+                  type="submit"
+                  disabled={importingLoli || !loliUrl.trim()}
+                  className="btn-primary px-6 py-2.5 rounded-full text-sm font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {importingLoli ? '解析中...' : '解析导入'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Mode: Manual Form (and Edit mode) */}
+          {(isEdit || entryMode === 'manual') && (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {appliedCatalogName && (
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)] text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-hover)] truncate">
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                    已套用图鉴：{appliedCatalogName}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatalogItemId(null);
+                      setAppliedCatalogName('');
+                    }}
+                    className="text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0 cursor-pointer"
+                  >
+                    清除关联
+                  </button>
+                </div>
+              )}
+
+              {/* Photos */}
+              <div>
+                <label className="block text-sm font-semibold mb-2">照片图集（第一张为主图）</label>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+                  {images.map((url, idx) => (
+                    <div
+                      key={`${url}-${idx}`}
+                      className="relative aspect-square rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-[var(--bg-cream)]"
+                    >
+                      <img src={assetUrl(url)} alt={`图片 ${idx + 1}`} className="w-full h-full object-cover" />
+                      <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-1">
+                        {idx > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => makeCover(idx)}
+                            className="px-2 py-0.5 rounded-full bg-white/90 text-[11px] font-semibold text-[var(--ink)] shadow-xs cursor-pointer flex items-center gap-0.5"
+                            title="设为主图"
+                          >
+                            <ArrowUpLeft className="w-3 h-3" />
+                            主图
+                          </button>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--accent)] text-white text-[11px] font-semibold">
+                            封面
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeImage(idx)}
+                          className="w-6 h-6 rounded-full bg-white/90 text-[#B83B5E] flex items-center justify-center shadow-xs cursor-pointer"
+                          aria-label="移除图片"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  <label className="aspect-square rounded-2xl border-2 border-dashed border-[var(--border-lace)] hover:border-[var(--accent)] bg-[var(--surface-soft)] flex flex-col items-center justify-center gap-1 text-xs text-[var(--ink-muted)] cursor-pointer transition-colors">
+                    <ImagePlus className="w-6 h-6 text-[var(--accent)]" />
+                    <span>{uploading ? '上传中...' : '添加图片'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      disabled={uploading}
+                      onChange={(e) => handleUpload(e.target.files)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Core info (2-col compact on mobile too!) */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="block text-sm font-semibold mb-1">单品名称 *</label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="例如：草莓鲜奶油蛋糕 JSK"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm"
+                  />
+                </div>
+
+                <div className="col-span-2">
+                  <label className="block text-sm font-semibold mb-1">品牌 / 店铺</label>
+                  <AutocompleteInput
+                    value={brand}
+                    onChange={setBrand}
+                    options={LOLITA_BRANDS}
+                    placeholder="选择或输入品牌"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-1">当前状态</label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as WardrobeItem['status'])}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm bg-white"
+                  >
+                    {STATUS_OPTIONS.filter((s) => s.value !== 'all').map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-1">品类 / 型制</label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm bg-white"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-1">色系</label>
+                  <select
+                    value={color}
+                    onChange={(e) => setColor(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm bg-white"
+                  >
+                    {COLOR_SWATCHES.map((c) => (
+                      <option key={c.name} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-1">风格标签</label>
+                  <select
+                    value={styleTag}
+                    onChange={(e) => setStyleTag(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm bg-white"
+                  >
+                    {STYLE_TAGS.map((tag) => (
+                      <option key={tag} value={tag}>
+                        {tag}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-1">尺码</label>
+                  <input
+                    type="text"
+                    value={size}
+                    onChange={(e) => setSize(e.target.value)}
+                    placeholder="均码 / M / 37"
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-1">入手渠道</label>
+                  <AutocompleteInput
+                    value={channel}
+                    onChange={setChannel}
+                    options={PURCHASE_CHANNELS}
+                    placeholder="官方预约 / 闲鱼"
+                  />
+                </div>
+              </div>
+
+              {/* Pricing & Dates */}
+              <div className="p-4 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] space-y-3.5">
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1">定金 (¥)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={depositPrice}
+                      onChange={(e) => setDepositPrice(e.target.value)}
+                      placeholder="选填"
+                      className="w-full px-2.5 py-2 rounded-xl border border-[var(--border-lace)] bg-white text-sm tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1">尾款 (¥)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={balancePrice}
+                      onChange={(e) => setBalancePrice(e.target.value)}
+                      placeholder="选填"
+                      className="w-full px-2.5 py-2 rounded-xl border border-[var(--border-lace)] bg-white text-sm tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1">
+                      {status === 'sold' ? '回血 (¥)' : '总价 (¥)'}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={totalPrice}
+                      onChange={(e) => setTotalPrice(e.target.value)}
+                      placeholder={autoCalcTotal() ? `${autoCalcTotal()}` : '选填'}
+                      className="w-full px-2.5 py-2 rounded-xl border border-[var(--border-lace)] bg-white text-sm tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1">入手 / 下单日期</label>
+                    <input
+                      type="date"
+                      value={purchaseDate}
+                      onChange={(e) => setPurchaseDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-lace)] bg-white text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1">尾款截止日期</label>
+                    <input
+                      type="date"
+                      value={balanceDueDate}
+                      onChange={(e) => setBalanceDueDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-lace)] bg-white text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--ink-muted)] mb-1">预计工期 / 发货</label>
+                    <input
+                      type="date"
+                      value={expectedShipDate}
+                      onChange={(e) => setExpectedShipDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-lace)] bg-white text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold mb-1">备注心得</label>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="选填备注"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm resize-none"
+                />
+              </div>
+
+              <label className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] cursor-pointer">
+                <div className="flex items-center gap-2.5">
+                  <Lock className="w-4 h-4 text-[var(--accent)]" />
+                  <div className="text-sm font-semibold">仅自己可见</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={isPrivate}
+                  onChange={(e) => {
+                    setIsPrivate(e.target.checked);
+                    if (e.target.checked) setContributeToCatalog(false);
+                  }}
+                  className="w-5 h-5 accent-[var(--accent)] rounded cursor-pointer"
+                />
+              </label>
+
+              {!isEdit && !isPrivate && !catalogItemId && (
+                <label className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--surface-blush)] border border-[var(--border-lace)] cursor-pointer">
+                  <div className="flex items-center gap-2.5">
+                    <BookOpen className="w-4 h-4 text-[var(--accent)]" />
+                    <div>
+                      <div className="text-sm font-semibold">同步到公共图鉴</div>
+                      <div className="text-xs text-[var(--ink-muted)]">不含价格与备注</div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={contributeToCatalog}
+                    onChange={(e) => setContributeToCatalog(e.target.checked)}
+                    className="w-5 h-5 accent-[var(--accent)] rounded cursor-pointer"
+                  />
+                </label>
+              )}
+
+              <div className="flex items-center justify-end gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="btn-soft px-5 py-2.5 rounded-full text-sm font-semibold cursor-pointer"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving || uploading}
+                  className="btn-primary px-6 py-2.5 rounded-full text-sm font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {saving ? '保存中...' : isEdit ? '保存修改' : '放入衣橱'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

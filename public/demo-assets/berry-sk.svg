@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="creamGlow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#FFF7F5"/>
+      <stop offset="100%" stop-color="#FCEEF2"/>
+    </radialGradient>
+    <pattern id="laceDots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1.4" fill="#FFFFFF" fill-opacity="0.85"/>
+    </pattern>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#C88B9D" flood-opacity="0.18"/>
+    </filter>
+    <pattern id="plaid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#F8C6D6"/>
+      <rect x="0" y="12" width="32" height="6" fill="#D96B8A" fill-opacity="0.45"/>
+      <rect x="12" y="0" width="6" height="32" fill="#D96B8A" fill-opacity="0.45"/>
+      <rect x="0" y="26" width="32" height="2" fill="#FFF9F7" fill-opacity="0.8"/>
+      <rect x="26" y="0" width="2" height="32" fill="#FFF9F7" fill-opacity="0.8"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="600" fill="url(#creamGlow)"/>
+  <circle cx="300" cy="290" r="235" fill="#FFFFFF" fill-opacity="0.65" stroke="#F4D7E0" stroke-width="2" stroke-dasharray="6 6"/>
+  
+    <g filter="url(#softShadow)">
+      <!-- High-waist skirt -->
+      <rect x="234" y="176" width="132" height="36" rx="10" fill="#D96B8A" stroke="#BA4E6D" stroke-width="1.8"/>
+      <path d="M234 210 Q152 290 132 428 Q300 468 468 428 Q448 290 366 210 Z" fill="url(#plaid)" stroke="#BA4E6D" stroke-width="1.8"/>
+      <path d="M136 428 Q146.93333333333334 456 157.86666666666667 428 Q168.8 456 179.73333333333335 428 Q190.66666666666669 456 201.6 428 Q212.53333333333333 456 223.46666666666667 428 Q234.4 456 245.33333333333334 428 Q256.26666666666665 456 267.2 428 Q278.1333333333333 456 289.06666666666666 428 Q300 456 310.93333333333334 428 Q321.8666666666667 456 332.8 428 Q343.73333333333335 456 354.6666666666667 428 Q365.6 456 376.5333333333333 428 Q387.4666666666667 456 398.4 428 Q409.3333333333333 456 420.26666666666665 428 Q431.2 456 442.1333333333333 428 Q453.06666666666666 456 464 428 L464 418 L136 418 Z" fill="#FFFDFC" stroke="#F0D0DA" stroke-width="1.4"/>
+      <g transform="translate(300,196) scale(1.15)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#C05173"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#C05173"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#EA8CA8"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#EA8CA8"/>
+    <circle cx="0" cy="1" r="6.5" fill="#C05173"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+    </g>
+    
+</svg>

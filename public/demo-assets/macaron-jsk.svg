@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="creamGlow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#FFF7F5"/>
+      <stop offset="100%" stop-color="#FCEEF2"/>
+    </radialGradient>
+    <pattern id="laceDots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1.4" fill="#FFFFFF" fill-opacity="0.85"/>
+    </pattern>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#C88B9D" flood-opacity="0.18"/>
+    </filter>
+    
+  </defs>
+  <rect width="600" height="600" fill="url(#creamGlow)"/>
+  <circle cx="300" cy="290" r="235" fill="#FFFFFF" fill-opacity="0.65" stroke="#F4D7E0" stroke-width="2" stroke-dasharray="6 6"/>
+  
+    <g filter="url(#softShadow)">
+      <rect x="294" y="455" width="12" height="75" rx="6" fill="#E6C6AE"/>
+      <ellipse cx="300" cy="532" rx="52" ry="10" fill="#E6C6AE"/>
+      <path d="M242 120 L256 182 L274 182 L264 120 Z" fill="#BFE8DC" stroke="#8AC9B7" stroke-width="1.5"/>
+      <path d="M358 120 L344 182 L326 182 L336 120 Z" fill="#BFE8DC" stroke="#8AC9B7" stroke-width="1.5"/>
+      <path d="M242 180 Q300 198 358 180 L346 266 Q300 274 254 266 Z" fill="#CFF0E6" stroke="#8BC8B7" stroke-width="1.8"/>
+      <path d="M254 266 Q168 330 140 448 Q300 482 460 448 Q432 330 346 266 Z" fill="#DDF5ED" stroke="#8BC8B7" stroke-width="1.8"/>
+      <!-- Macaron motif circles -->
+      <g>
+        <ellipse cx="220" cy="365" rx="14" ry="9" fill="#F9B8CB"/>
+        <ellipse cx="275" cy="340" rx="14" ry="9" fill="#FCE2A6"/>
+        <ellipse cx="335" cy="346" rx="14" ry="9" fill="#F9B8CB"/>
+        <ellipse cx="385" cy="375" rx="14" ry="9" fill="#DFC6F5"/>
+        <ellipse cx="255" cy="415" rx="15" ry="9" fill="#DFC6F5"/>
+        <ellipse cx="345" cy="415" rx="15" ry="9" fill="#FCE2A6"/>
+      </g>
+      <path d="M146 446 Q157 472 168 446 Q179 472 190 446 Q201 472 212 446 Q223 472 234 446 Q245 472 256 446 Q267 472 278 446 Q289 472 300 446 Q311 472 322 446 Q333 472 344 446 Q355 472 366 446 Q377 472 388 446 Q399 472 410 446 Q421 472 432 446 Q443 472 454 446 L454 436 L146 436 Z" fill="#FFFDFC" stroke="#F0D0DA" stroke-width="1.4"/>
+      <g transform="translate(300,268) scale(1.15)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#C05173"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#C05173"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#EA8CA8"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#EA8CA8"/>
+    <circle cx="0" cy="1" r="6.5" fill="#C05173"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+    </g>
+  
+</svg>

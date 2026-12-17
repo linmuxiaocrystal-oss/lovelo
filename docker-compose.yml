@@ -1,0 +1,20 @@
+services:
+  lovelo:
+    build: .
+    container_name: lovelo-app
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      BASE_PATH: /lovelo
+      DATA_DIR: /app/data
+      COOKIE_SECURE: "true"
+    ports:
+      - "127.0.0.1:3080:3000"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/lovelo/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

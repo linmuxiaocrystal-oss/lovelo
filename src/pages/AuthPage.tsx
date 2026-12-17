@@ -1,0 +1,159 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CameoBrand, CornerFlourishes, PearlDivider } from '../components/DollhouseDecor';
+import { LaceDivider } from '../components/LaceDivider';
+import { useAuth } from '../context/AuthContext';
+import { api } from '../lib/api';
+
+export function AuthPage() {
+  const { setUser } = useAuth();
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      if (mode === 'login') {
+        const res = await api.login(username.trim(), password);
+        setUser(res.user);
+      } else {
+        const res = await api.register({
+          username: username.trim(),
+          password,
+          nickname: nickname.trim(),
+          inviteCode: inviteCode.trim(),
+        });
+        setUser(res.user);
+      }
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '操作失败，请检查输入');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="min-h-dvh flex flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md dollhouse-card">
+        <CornerFlourishes />
+        <div className="bg-[var(--surface-blush)] px-7 pt-9 pb-6 text-center">
+          <CameoBrand size="lg" />
+          <p className="text-sm text-[var(--ink-muted)] mt-3">
+            记录你的每一条裙子
+          </p>
+        </div>
+        <LaceDivider />
+
+        <div className="p-6 sm:p-7 space-y-5">
+          {/* Segmented control */}
+          <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--surface-soft)] border border-[var(--border-lace)]">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+              }}
+              className={`py-2 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+                mode === 'login' ? 'bg-white text-[var(--accent-hover)] shadow-xs' : 'text-[var(--ink-muted)]'
+              }`}
+            >
+              登录衣橱
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError('');
+              }}
+              className={`py-2 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+                mode === 'register'
+                  ? 'bg-white text-[var(--accent-hover)] shadow-xs'
+                  : 'text-[var(--ink-muted)]'
+              }`}
+            >
+              邀请码注册
+            </button>
+          </div>
+
+          {error && (
+            <div className="px-4 py-2.5 rounded-xl bg-[#FFF0F3] border border-[#F3B6C6] text-sm text-[#B83B5E]">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            <div>
+              <label className="block text-sm font-semibold mb-1">用户名</label>
+              <input
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder={mode === 'login' ? '输入用户名' : '3-24 位字母、数字或下划线'}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm"
+              />
+            </div>
+
+            {mode === 'register' && (
+              <div>
+                <label className="block text-sm font-semibold mb-1">展示昵称</label>
+                <input
+                  type="text"
+                  required
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  placeholder="如：泡芙"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-sm font-semibold mb-1">密码</label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === 'login' ? '输入密码' : '至少 6 位'}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm"
+              />
+            </div>
+
+            {mode === 'register' && (
+              <div>
+                <label className="block text-sm font-semibold mb-1">邀请码</label>
+                <input
+                  type="text"
+                  required
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                  placeholder="输入邀请码"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm uppercase"
+                />
+              </div>
+            )}
+
+            <PearlDivider />
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn-primary w-full py-2.5 rounded-full text-sm font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {busy ? '请稍候...' : mode === 'login' ? '登录' : '注册'}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,17 @@
+node_modules/
+dist/
+data/
+backups/
+.env
+*.log
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+*.keystore
+*.pem
+release/
+DEPLOY.md
+deploy/
+ecosystem.config.cjs

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="creamGlow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#FFF7F5"/>
+      <stop offset="100%" stop-color="#FCEEF2"/>
+    </radialGradient>
+    <pattern id="laceDots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1.4" fill="#FFFFFF" fill-opacity="0.85"/>
+    </pattern>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#C88B9D" flood-opacity="0.18"/>
+    </filter>
+    
+  </defs>
+  <rect width="600" height="600" fill="url(#creamGlow)"/>
+  <circle cx="300" cy="290" r="235" fill="#FFFFFF" fill-opacity="0.65" stroke="#F4D7E0" stroke-width="2" stroke-dasharray="6 6"/>
+  
+    <g filter="url(#softShadow)">
+      <rect x="242" y="170" width="116" height="24" rx="8" fill="#FFFDFC" stroke="#E6D2DB" stroke-width="1.6"/>
+      <path d="M242 194 Q158 265 130 400 Q300 448 470 400 Q442 265 358 194 Z" fill="#FFFFFF" stroke="#EBD5DE" stroke-width="1.8"/>
+      <path d="M168 295 Q300 330 432 295" fill="none" stroke="#F3DDE5" stroke-width="2" stroke-dasharray="6 6"/>
+      <path d="M148 350 Q300 390 452 350" fill="none" stroke="#F3DDE5" stroke-width="2" stroke-dasharray="6 6"/>
+      <path d="M134 400 Q144.375 430 154.75 400 Q165.125 430 175.5 400 Q185.875 430 196.25 400 Q206.625 430 217 400 Q227.375 430 237.75 400 Q248.125 430 258.5 400 Q268.875 430 279.25 400 Q289.625 430 300 400 Q310.375 430 320.75 400 Q331.125 430 341.5 400 Q351.875 430 362.25 400 Q372.625 430 383 400 Q393.375 430 403.75 400 Q414.125 430 424.5 400 Q434.875 430 445.25 400 Q455.625 430 466 400 L466 390 L134 390 Z" fill="#FFF8FB" stroke="#F0D0DA" stroke-width="1.4"/>
+      <g transform="translate(300,184) scale(0.75)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#D96B8A"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#D96B8A"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#F3B4C7"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#F3B4C7"/>
+    <circle cx="0" cy="1" r="6.5" fill="#D96B8A"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+    </g>
+  
+</svg>

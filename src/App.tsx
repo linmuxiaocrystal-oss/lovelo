@@ -1,0 +1,195 @@
+import { useEffect, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { BASE_PATH } from './lib/config';
+import { initNativeShell, minimizeNativeApp } from './lib/native';
+import { AppDownloadPage } from './pages/AppDownloadPage';
+import { AuthPage } from './pages/AuthPage';
+import { CatalogPage } from './pages/CatalogPage';
+import { CoordsPage } from './pages/CoordsPage';
+import { FeedbackPage } from './pages/FeedbackPage';
+import { FriendWardrobePage } from './pages/FriendWardrobePage';
+import { FriendsPage } from './pages/FriendsPage';
+import { InvitesPage } from './pages/InvitesPage';
+import { LedgerPage } from './pages/LedgerPage';
+import { PosterPage } from './pages/PosterPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { PublicSharePage } from './pages/PublicSharePage';
+import { SettingsPage } from './pages/SettingsPage';
+import { ShareSettingsPage } from './pages/ShareSettingsPage';
+import { UsersAdminPage } from './pages/UsersAdminPage';
+import { WardrobePage } from './pages/WardrobePage';
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-dvh bg-[var(--bg-cream)] flex items-center justify-center text-sm text-[var(--ink-muted)]">
+        加载中...
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/auth" replace />;
+  }
+  return <>{children}</>;
+}
+
+function GuestOnly({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (user) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+function NativeBridge() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    return initNativeShell(() => {
+      if (location.pathname !== '/' && location.pathname !== '/auth') {
+        navigate(-1);
+      } else {
+        minimizeNativeApp();
+      }
+    });
+  }, [location.pathname, navigate]);
+
+  return null;
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter basename={BASE_PATH || '/'}>
+        <NativeBridge />
+        <Routes>
+          <Route
+            path="/auth"
+            element={
+              <GuestOnly>
+                <AuthPage />
+              </GuestOnly>
+            }
+          />
+          <Route path="/share/:slug" element={<PublicSharePage />} />
+          <Route
+            path="/"
+            element={
+              <RequireAuth>
+                <WardrobePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/coords"
+            element={
+              <RequireAuth>
+                <CoordsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/ledger"
+            element={
+              <RequireAuth>
+                <LedgerPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/friends"
+            element={
+              <RequireAuth>
+                <FriendsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/friends/:userId"
+            element={
+              <RequireAuth>
+                <FriendWardrobePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me"
+            element={
+              <RequireAuth>
+                <ProfilePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/catalog"
+            element={
+              <RequireAuth>
+                <CatalogPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/settings"
+            element={
+              <RequireAuth>
+                <SettingsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/share"
+            element={
+              <RequireAuth>
+                <ShareSettingsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/poster"
+            element={
+              <RequireAuth>
+                <PosterPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/invites"
+            element={
+              <RequireAuth>
+                <InvitesPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/users"
+            element={
+              <RequireAuth>
+                <UsersAdminPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/feedback"
+            element={
+              <RequireAuth>
+                <FeedbackPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/app"
+            element={
+              <RequireAuth>
+                <AppDownloadPage />
+              </RequireAuth>
+            }
+          />
+          <Route path="/settings" element={<Navigate to="/me/settings" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}

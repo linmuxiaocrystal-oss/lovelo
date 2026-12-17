@@ -1,0 +1,484 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { createApp } from '../dist/server/app.js';
+import { createDatabase } from '../dist/server/db.js';
+import { parseLolibraryHtml, validateLolibraryItemUrl } from '../dist/server/lolibrary.js';
+import { seedIfEmpty } from '../dist/server/seed.js';
+
+function createCookieClient(baseUrl) {
+  let cookieHeader = '';
+  return async function req(pathname, options = {}) {
+    const headers = new Headers(options.headers || {});
+    if (cookieHeader) headers.set('Cookie', cookieHeader);
+    if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+    const res = await fetch(`${baseUrl}${pathname}`, {
+      ...options,
+      headers,
+      redirect: 'manual',
+    });
+    const setCookie = res.headers.get('set-cookie');
+    if (setCookie) {
+      cookieHeader = setCookie.split(';')[0];
+    }
+    const json = await res.json().catch(() => null);
+    return { status: res.status, headers: res.headers, json };
+  };
+}
+
+test('LOVELO fullstack API & privacy boundary suite', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lovelo-test-'));
+  const dbPath = path.join(tmpDir, 'test.db');
+  const uploadsDir = path.join(tmpDir, 'uploads');
+  fs.mkdirSync(uploadsDir, { recursive: true });
+
+  const db = createDatabase(dbPath);
+  seedIfEmpty(db);
+
+  const app = createApp({
+    db,
+    uploadsDir,
+    basePath: '/lovelo',
+  });
+
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}/lovelo`;
+
+  t.after(() => {
+    server.close();
+    db.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  // 1. Health endpoint
+  const health = await fetch(`${baseUrl}/api/health`).then((r) => r.json());
+  assert.equal(health.ok, true);
+  assert.equal(health.basePath, '/lovelo');
+
+  // 2. Invalid invite code rejected, valid invite code succeeds
+  const alice = createCookieClient(baseUrl);
+  const badReg = await alice('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: 'alice_lo',
+      password: 'password123',
+      nickname: '爱丽丝',
+      inviteCode: 'WRONG_CODE',
+    }),
+  });
+  assert.equal(badReg.status, 400);
+
+  const goodReg = await alice('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: 'alice_lo',
+      password: 'password123',
+      nickname: '爱丽丝',
+      inviteCode: 'LOVELO2026',
+    }),
+  });
+  assert.equal(goodReg.status, 201);
+  assert.equal(goodReg.json.user.nickname, '爱丽丝');
+  const setCookieHeader = goodReg.headers.get('set-cookie') || '';
+  assert.match(setCookieHeader, /Path=\/lovelo/);
+
+  // 3. Create preorder item -> complete balance -> check stats
+  const createdItem = await alice('/api/items', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: '蜜桃蕾丝茶会 JSK',
+      brand: 'Angelic Pretty',
+      category: 'JSK',
+      status: 'preorder',
+      color: '樱花粉',
+      deposit_price: 400,
+      balance_price: 1200,
+      balance_due_date: new Date().toISOString().slice(0, 10),
+      is_private: false,
+    }),
+  });
+  assert.equal(createdItem.status, 201);
+  assert.equal(createdItem.json.item.total_price, 1600);
+  const itemId = createdItem.json.item.id;
+
+  const statsBefore = await alice('/api/stats/summary');
+  assert.equal(statsBefore.json.totals.pendingBalance, 1200);
+  assert.equal(statsBefore.json.dueReminders.length, 1);
+
+  const completed = await alice(`/api/items/${itemId}/complete-balance`, { method: 'POST' });
+  assert.equal(completed.status, 200);
+  assert.equal(completed.json.item.status, 'owned');
+
+  // 4. Create coord -> verify wear_count and cost_per_wear
+  const coordRes = await alice('/api/coords', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: '周末茶会返图',
+      occasion: '下午茶',
+      item_ids: [itemId],
+      is_private: false,
+    }),
+  });
+  assert.equal(coordRes.status, 201);
+  const itemAfterCoord = await alice(`/api/items/${itemId}`);
+  assert.equal(itemAfterCoord.json.item.wear_count, 1);
+  assert.equal(itemAfterCoord.json.item.cost_per_wear, 1600);
+
+  // 5. Privacy boundaries: demo visits momo (hide_prices_from_friends=1 + 1 private item)
+  const demo = createCookieClient(baseUrl);
+  const demoLogin = await demo('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: 'demo', password: '123456' }),
+  });
+  assert.equal(demoLogin.status, 200);
+
+  const friendsRes = await demo('/api/friends');
+  const momoEntry = friendsRes.json.friends.find((f) => f.user.username === 'momo');
+  assert.ok(momoEntry, 'demo should be friends with momo');
+
+  const momoCloset = await demo(`/api/friends/${momoEntry.user.id}/wardrobe`);
+  assert.equal(momoCloset.status, 200);
+  assert.equal(
+    momoCloset.json.items.some((i) => i.is_private === true || i.name.includes('隐藏小金库')),
+    false,
+    'Private item must NEVER appear in friend wardrobe response',
+  );
+  for (const item of momoCloset.json.items) {
+    assert.equal(item.price_hidden, true);
+    assert.equal(item.total_price, null);
+    assert.equal(item.deposit_price, null);
+    assert.equal(item.balance_price, null);
+    assert.equal(item.cost_per_wear, null);
+  }
+
+  // 6. Public share link also enforces privacy & hidden prices (even when owner previews it)
+  const publicMomo = await fetch(`${baseUrl}/api/public/share/momo-pudding`).then((r) => r.json());
+  assert.equal(
+    publicMomo.items.some((i) => i.name.includes('隐藏小金库')),
+    false,
+    'Private item must NEVER appear on public share endpoint',
+  );
+  for (const item of publicMomo.items) {
+    assert.equal(item.price_hidden, true);
+    assert.equal(item.total_price, null);
+  }
+  const publicDemoPreview = await demo('/api/public/share/berry-cream');
+  assert.equal(
+    publicDemoPreview.json.items.some((i) => i.name.includes('私密备忘')),
+    false,
+    'Private item must NEVER appear on public share preview even for the logged-in owner',
+  );
+
+  // 7. Social interactions: like, comment, copy to wishlist
+  const targetId = momoCloset.json.items[0].id;
+  const commentRes = await demo(`/api/items/${targetId}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ content: '这条超级可爱！' }),
+  });
+  assert.equal(commentRes.status, 201);
+
+  const wishRes = await demo(`/api/items/${targetId}/copy-to-wishlist`, { method: 'POST' });
+  assert.equal(wishRes.status, 201);
+  assert.equal(wishRes.json.item.status, 'wishlist');
+  assert.equal(wishRes.json.item.total_price, null, 'Copied wishlist item must not leak hidden price');
+
+  // 8. Friendship request flow between alice and demo
+  const friendReq = await alice('/api/friends/request', {
+    method: 'POST',
+    body: JSON.stringify({ query: 'LO-1001' }),
+  });
+  assert.equal(friendReq.status, 201);
+
+  const demoFriends = await demo('/api/friends');
+  const incoming = demoFriends.json.incomingRequests.find((r) => r.user.username === 'alice_lo');
+  assert.ok(incoming);
+  const acceptRes = await demo(`/api/friends/${incoming.friendship_id}/respond`, {
+    method: 'POST',
+    body: JSON.stringify({ action: 'accept' }),
+  });
+  assert.equal(acceptRes.status, 200);
+
+  // 9. Shared Lolita Catalog (search, contribute without leaking price, sync-mine, to-wishlist, CSV import, admin auth)
+  const catList = await alice('/api/catalog?q=草莓');
+  assert.equal(catList.status, 200);
+  assert.ok(catList.json.items.length >= 1, 'Starter catalog should include seeded strawberry item');
+
+  const contribItem = await alice('/api/items', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: '黑糖曲奇小熊 JSK',
+      brand: '仲夏物语',
+      category: 'JSK',
+      status: 'owned',
+      color: '奶茶棕',
+      total_price: 599,
+      notes: '这是私人秘密备注',
+      images: ['/demo-assets/strawberry-jsk.svg'],
+      is_private: false,
+      contribute_to_catalog: true,
+    }),
+  });
+  assert.equal(contribItem.status, 201);
+
+  const secretItem = await alice('/api/items', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: '私人绝密裙子',
+      brand: '保密店铺',
+      category: 'OP',
+      status: 'owned',
+      is_private: true,
+      contribute_to_catalog: true,
+    }),
+  });
+  assert.equal(secretItem.status, 201);
+
+  const catAfter = await demo('/api/catalog?q=黑糖曲奇');
+  assert.equal(catAfter.json.items.length, 1);
+  assert.equal(catAfter.json.items[0].reference_price, null, 'Contributed item must NOT copy personal price');
+  assert.equal(catAfter.json.items[0].notes, '', 'Contributed item must NOT copy personal notes');
+
+  const catSecret = await demo('/api/catalog?q=私人绝密');
+  assert.equal(catSecret.json.items.length, 0, 'Private item must NEVER be added to public catalog');
+
+  const syncRes = await alice('/api/catalog/sync-mine', { method: 'POST' });
+  assert.equal(syncRes.status, 200);
+  assert.ok(syncRes.json.added >= 1);
+
+  const catSecretAfterSync = await demo('/api/catalog?q=私人绝密');
+  assert.equal(catSecretAfterSync.json.items.length, 0, 'sync-mine must NEVER sync private items');
+
+  const pickedCatId = catAfter.json.items[0].id;
+  const wishFromCat = await demo(`/api/catalog/${pickedCatId}/to-wishlist`, { method: 'POST' });
+  assert.equal(wishFromCat.status, 201);
+
+  const nonAdminDel = await alice(`/api/catalog/${pickedCatId}`, { method: 'DELETE' });
+  assert.equal(nonAdminDel.status, 403, 'Non-admin must not delete catalog entries');
+
+  const csvRes = await demo('/api/catalog/import-csv', {
+    method: 'POST',
+    body: JSON.stringify({
+      csvText: '名称,品牌,品类,色系,风格,发售年份,参考价\n星辰大海 OP,Angelic Pretty,OP,晴空蓝,甜系,2025,1980\n黑糖曲奇小熊 JSK,仲夏物语,JSK,奶茶棕,甜系,2025,599\n',
+    }),
+  });
+  assert.equal(csvRes.status, 200);
+  assert.equal(csvRes.json.added, 1);
+  assert.equal(csvRes.json.skipped, 1);
+
+  // 10. Lolibrary parser + SSRF protection + batch limit
+  const sampleHtml = `
+    <html>
+      <head>
+        <meta property="og:title" content="Strawberry Whip JSK by Angelic Pretty">
+        <meta property="og:image" content="https://cdn.lolibrary.org/images/TEST1234.jpeg">
+      </head>
+      <body>
+        <h1>Strawberry Whip JSK</h1>
+        <a href="https://lolibrary.org/categories/jsk">Jumper Skirt</a>
+        <a href="https://lolibrary.org/colors/pink">Pink</a>
+        <div>Released in 2024</div>
+        <div>Originally listed for ¥29800 JPY</div>
+        <img src="https://cdn.lolibrary.org/assets/favicon.png" />
+        <img src="https://cdn.lolibrary.org/images/TEST5678.jpeg" />
+      </body>
+    </html>
+  `;
+  const parsed = parseLolibraryHtml(sampleHtml, 'https://lolibrary.org/items/ap-strawberry-whip-jsk');
+  assert.equal(parsed.name, 'Strawberry Whip JSK');
+  assert.equal(parsed.brand, 'Angelic Pretty');
+  assert.equal(parsed.category, 'JSK');
+  assert.equal(parsed.color, '樱花粉');
+  assert.equal(parsed.release_year, '2024');
+  assert.deepEqual(parsed.imageUrls, [
+    'https://cdn.lolibrary.org/images/TEST1234.jpeg',
+    'https://cdn.lolibrary.org/images/TEST5678.jpeg',
+  ]);
+  assert.throws(() => validateLolibraryItemUrl('https://evil.example.com/items/x'));
+
+  const ssrfAttempt = await alice('/api/catalog/import-lolibrary', {
+    method: 'POST',
+    body: JSON.stringify({ urls: ['http://127.0.0.1:3080/lovelo/api/health'] }),
+  });
+  assert.equal(ssrfAttempt.status, 400);
+
+  const tooMany = await alice('/api/catalog/import-lolibrary', {
+    method: 'POST',
+    body: JSON.stringify({
+      urls: Array.from({ length: 11 }, (_, i) => `https://lolibrary.org/items/dress-${i}`),
+    }),
+  });
+  assert.equal(tooMany.status, 400);
+
+  // 11. Admin user management (RBAC, self-protection, reset password, disable/enable, delete)
+  const nonAdminUsers = await alice('/api/admin/users');
+  assert.equal(nonAdminUsers.status, 403, 'Non-admin must get 403 on admin user list');
+
+  const adminUsersRes = await demo('/api/admin/users');
+  assert.equal(adminUsersRes.status, 200);
+  assert.ok(adminUsersRes.json.users.length >= 3);
+  for (const u of adminUsersRes.json.users) {
+    assert.equal('password_hash' in u, false, 'Admin user list must never leak password_hash');
+  }
+
+  const demoSelf = adminUsersRes.json.users.find((u) => u.username === 'demo');
+  const aliceRecord = adminUsersRes.json.users.find((u) => u.username === 'alice_lo');
+  assert.ok(demoSelf && aliceRecord);
+
+  // Self-protection assertions
+  const selfDemote = await demo(`/api/admin/users/${demoSelf.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ role: 'user' }),
+  });
+  assert.equal(selfDemote.status, 400);
+
+  const selfDisable = await demo(`/api/admin/users/${demoSelf.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ is_disabled: true }),
+  });
+  assert.equal(selfDisable.status, 400);
+
+  const selfDelete = await demo(`/api/admin/users/${demoSelf.id}`, { method: 'DELETE' });
+  assert.equal(selfDelete.status, 400);
+
+  // Reset password for alice_lo
+  const resetRes = await demo(`/api/admin/users/${aliceRecord.id}/reset-password`, {
+    method: 'POST',
+    body: JSON.stringify({ newPassword: 'newpass456' }),
+  });
+  assert.equal(resetRes.status, 200);
+
+  const aliceOldLogin = await alice('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: 'alice_lo', password: 'password123' }),
+  });
+  assert.equal(aliceOldLogin.status, 401);
+
+  const aliceNewLogin = await alice('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: 'alice_lo', password: 'newpass456' }),
+  });
+  assert.equal(aliceNewLogin.status, 200);
+
+  // Disable alice_lo -> active session invalidated & login blocked with 403
+  const disableRes = await demo(`/api/admin/users/${aliceRecord.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ is_disabled: true }),
+  });
+  assert.equal(disableRes.status, 200);
+  assert.equal(disableRes.json.user.is_disabled, true);
+
+  const aliceBlockedMe = await alice('/api/auth/me');
+  assert.equal(aliceBlockedMe.status, 401);
+
+  const aliceBlockedLogin = await alice('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: 'alice_lo', password: 'newpass456' }),
+  });
+  assert.equal(aliceBlockedLogin.status, 403);
+
+  // Re-enable alice_lo -> login works again
+  const enableRes = await demo(`/api/admin/users/${aliceRecord.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ is_disabled: false }),
+  });
+  assert.equal(enableRes.status, 200);
+  const aliceRestored = await alice('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: 'alice_lo', password: 'newpass456' }),
+  });
+  assert.equal(aliceRestored.status, 200);
+
+  // Delete alice_lo
+  const delRes = await demo(`/api/admin/users/${aliceRecord.id}`, { method: 'DELETE' });
+  assert.equal(delRes.status, 200);
+
+  // 12. Developer feedback (user submit + admin inbox, reply & authorization)
+  const anon = createCookieClient(baseUrl);
+  const anonFeedback = await anon('/api/feedback');
+  assert.equal(anonFeedback.status, 401);
+
+  const momo = createCookieClient(baseUrl);
+  const momoLogin = await momo('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username: 'momo', password: '123456' }),
+  });
+  assert.equal(momoLogin.status, 200);
+
+  const invalidFb = await momo('/api/feedback', {
+    method: 'POST',
+    body: JSON.stringify({ category: 'suggestion', content: 'a' }),
+  });
+  assert.equal(invalidFb.status, 400);
+
+  const createFb = await momo('/api/feedback', {
+    method: 'POST',
+    body: JSON.stringify({
+      category: 'catalog',
+      content: '希望公共图鉴可以补充更多甜系小物~',
+      contact: 'qq:12345',
+    }),
+  });
+  assert.equal(createFb.status, 201);
+  assert.equal(createFb.json.message.status, 'unread');
+  const fbId = createFb.json.message.id;
+
+  // Non-admin cannot patch feedback status/reply
+  const forbiddenPatch = await momo(`/api/feedback/${fbId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'read' }),
+  });
+  assert.equal(forbiddenPatch.status, 403);
+
+  // Admin sees unread count & message in inbox
+  const unreadRes = await demo('/api/feedback/unread-count');
+  assert.equal(unreadRes.status, 200);
+  assert.equal(unreadRes.json.unreadCount, 1);
+
+  const adminInbox = await demo('/api/feedback?status=unread');
+  assert.equal(adminInbox.status, 200);
+  assert.equal(adminInbox.json.unreadCount, 1);
+  assert.ok(adminInbox.json.messages.some((m) => m.id === fbId && m.author_username === 'momo'));
+
+  // Admin replies -> status becomes replied and unreadCount drops to 0
+  const replyRes = await demo(`/api/feedback/${fbId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ adminReply: '收到！下周更新时会一起补上哦~' }),
+  });
+  assert.equal(replyRes.status, 200);
+  assert.equal(replyRes.json.message.status, 'replied');
+  assert.equal(replyRes.json.message.admin_reply, '收到！下周更新时会一起补上哦~');
+  assert.equal(replyRes.json.unreadCount, 0);
+
+  // Author (momo) sees only her own feedback with admin reply
+  const momoList = await momo('/api/feedback');
+  assert.equal(momoList.status, 200);
+  assert.ok(
+    momoList.json.messages.some(
+      (m) => m.id === fbId && m.status === 'replied' && m.admin_reply.includes('下周更新')
+    )
+  );
+
+  // Demo creates a note and momo cannot delete demo's note, while momo can delete her own
+  const demoFb = await demo('/api/feedback', {
+    method: 'POST',
+    body: JSON.stringify({ category: 'other', content: '管理员测试备忘录' }),
+  });
+  assert.equal(demoFb.status, 201);
+  const demoFbId = demoFb.json.message.id;
+
+  const momoDeleteDemo = await momo(`/api/feedback/${demoFbId}`, { method: 'DELETE' });
+  assert.equal(momoDeleteDemo.status, 403);
+
+  const momoDeleteOwn = await momo(`/api/feedback/${fbId}`, { method: 'DELETE' });
+  assert.equal(momoDeleteOwn.status, 200);
+
+  const adminDeleteNote = await demo(`/api/feedback/${demoFbId}`, { method: 'DELETE' });
+  assert.equal(adminDeleteNote.status, 200);
+});

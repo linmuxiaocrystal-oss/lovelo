@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="creamGlow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#FFF7F5"/>
+      <stop offset="100%" stop-color="#FCEEF2"/>
+    </radialGradient>
+    <pattern id="laceDots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1.4" fill="#FFFFFF" fill-opacity="0.85"/>
+    </pattern>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#C88B9D" flood-opacity="0.18"/>
+    </filter>
+    
+  </defs>
+  <rect width="600" height="600" fill="url(#creamGlow)"/>
+  <circle cx="300" cy="290" r="235" fill="#FFFFFF" fill-opacity="0.65" stroke="#F4D7E0" stroke-width="2" stroke-dasharray="6 6"/>
+  
+    <g filter="url(#softShadow)">
+      <!-- Headband arch -->
+      <path d="M178 390 C168 205, 432 205, 422 390" fill="none" stroke="#F8C2D2" stroke-width="26" stroke-linecap="round"/>
+      <path d="M178 390 C168 205, 432 205, 422 390" fill="none" stroke="#FFFDFC" stroke-width="12" stroke-dasharray="10 8" stroke-linecap="round"/>
+      <!-- Double layered lace bow on side -->
+      <g transform="translate(245, 222) rotate(-18)">
+        <ellipse cx="-44" cy="0" rx="44" ry="26" fill="#FFFFFF" stroke="#F0CED9" stroke-width="2"/>
+        <ellipse cx="44" cy="0" rx="44" ry="26" fill="#FFFFFF" stroke="#F0CED9" stroke-width="2"/>
+        <g transform="translate(0,0) scale(1.9)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#B54B6A"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#B54B6A"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#D96B8A"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#D96B8A"/>
+    <circle cx="0" cy="1" r="6.5" fill="#B54B6A"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+        <circle cx="-12" cy="48" r="6" fill="#FFFDF8" stroke="#E4C0A2" stroke-width="1.5"/>
+        <circle cx="12" cy="48" r="6" fill="#FFFDF8" stroke="#E4C0A2" stroke-width="1.5"/>
+      </g>
+    </g>
+  
+</svg>

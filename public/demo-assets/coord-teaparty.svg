@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="creamGlow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#FFF7F5"/>
+      <stop offset="100%" stop-color="#FCEEF2"/>
+    </radialGradient>
+    <pattern id="laceDots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1.4" fill="#FFFFFF" fill-opacity="0.85"/>
+    </pattern>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#C88B9D" flood-opacity="0.18"/>
+    </filter>
+    
+  </defs>
+  <rect width="600" height="600" fill="url(#creamGlow)"/>
+  <circle cx="300" cy="290" r="235" fill="#FFFFFF" fill-opacity="0.65" stroke="#F4D7E0" stroke-width="2" stroke-dasharray="6 6"/>
+  
+    <g filter="url(#softShadow)">
+      <!-- Flatlay silk backdrop -->
+      <rect x="96" y="96" width="408" height="408" rx="36" fill="#FFFDFB" stroke="#F2D7DF" stroke-width="2"/>
+      <!-- Mini dress flatlay -->
+      <path d="M210 175 L258 175 L248 240 L220 240 Z" fill="#FAD0DD" stroke="#DF93AA" stroke-width="1.5"/>
+      <path d="M218 240 Q158 310 144 405 Q234 430 324 405 Q310 310 250 240 Z" fill="#FBC4D5" stroke="#DF93AA" stroke-width="1.5"/>
+      <g transform="translate(234,240) scale(0.75)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#B54B6A"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#B54B6A"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#D96B8A"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#D96B8A"/>
+    <circle cx="0" cy="1" r="6.5" fill="#B54B6A"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+      <!-- Teacup & macaron accessory corner -->
+      <circle cx="405" cy="215" r="46" fill="#FFF4F7" stroke="#F0D0DA" stroke-width="1.5"/>
+      <g transform="translate(405,215) scale(0.95)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#B54B6A"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#B54B6A"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#D96B8A"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#D96B8A"/>
+    <circle cx="0" cy="1" r="6.5" fill="#B54B6A"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+      <!-- Heart bag mini -->
+      <path d="M365 345 C365 322, 400 322, 405 342 C410 322, 445 322, 445 345 C445 375, 405 398, 405 398 C405 398, 365 375, 365 345 Z" fill="#FFF8EE" stroke="#E4C0A2" stroke-width="2"/>
+      <g transform="translate(405,344) scale(0.55)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#B54B6A"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#B54B6A"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#D96B8A"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#D96B8A"/>
+    <circle cx="0" cy="1" r="6.5" fill="#B54B6A"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+    </g>
+  
+</svg>

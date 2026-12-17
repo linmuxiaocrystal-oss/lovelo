@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>LOVELO · 网络连接已断开</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: #fff9f7;
+        background-image: radial-gradient(#f2d7df 1.25px, transparent 1.25px);
+        background-size: 24px 24px;
+        color: #3d242c;
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 360px;
+        background: #ffffff;
+        border: 2px solid rgba(228, 192, 162, 0.85);
+        border-radius: 26px;
+        padding: 32px 24px;
+        text-align: center;
+        box-shadow: 0 12px 30px -12px rgba(173, 102, 124, 0.25);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 18px;
+        background: #fff2f5;
+        color: #d96b8a;
+        font-size: 26px;
+        font-weight: 700;
+        border: 1.5px solid #f2d7df;
+        margin-bottom: 14px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 22px;
+        font-size: 14px;
+        color: #7a5460;
+        line-height: 1.5;
+      }
+      .btn {
+        display: inline-block;
+        width: 100%;
+        padding: 12px 20px;
+        border-radius: 999px;
+        background: #d96b8a;
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 600;
+        text-decoration: none;
+        border: none;
+        cursor: pointer;
+      }
+      .btn:active {
+        background: #c15272;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge">L</div>
+      <h1>LOVELO</h1>
+      <p>网络连接已断开，请检查网络后重试</p>
+      <a class="btn" href="https://ovochat.xyz/lovelo/">重新连接</a>
+    </main>
+  </body>
+</html>

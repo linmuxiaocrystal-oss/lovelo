@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="creamGlow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#FFF7F5"/>
+      <stop offset="100%" stop-color="#FCEEF2"/>
+    </radialGradient>
+    <pattern id="laceDots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1.4" fill="#FFFFFF" fill-opacity="0.85"/>
+    </pattern>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#C88B9D" flood-opacity="0.18"/>
+    </filter>
+    
+  </defs>
+  <rect width="600" height="600" fill="url(#creamGlow)"/>
+  <circle cx="300" cy="290" r="235" fill="#FFFFFF" fill-opacity="0.65" stroke="#F4D7E0" stroke-width="2" stroke-dasharray="6 6"/>
+  
+    <g filter="url(#softShadow)">
+      <rect x="294" y="458" width="12" height="72" rx="6" fill="#E6C6AE"/>
+      <ellipse cx="300" cy="532" rx="52" ry="10" fill="#E6C6AE"/>
+      <!-- Puff sleeves -->
+      <ellipse cx="212" cy="205" rx="34" ry="40" fill="#FFFDF8" stroke="#E8D3C5" stroke-width="1.8"/>
+      <ellipse cx="388" cy="205" rx="34" ry="40" fill="#FFFDF8" stroke="#E8D3C5" stroke-width="1.8"/>
+      <!-- Bodice -->
+      <path d="M236 165 Q300 185 364 165 L350 268 Q300 276 250 268 Z" fill="#FFF9EE" stroke="#E5CEBD" stroke-width="1.8"/>
+      <!-- Peter Pan Lace Collar -->
+      <path d="M248 158 Q272 198 300 176 Q328 198 352 158 Q300 144 248 158 Z" fill="#FFFFFF" stroke="#E6C6D0" stroke-width="1.5"/>
+      <!-- Skirt -->
+      <path d="M250 268 Q162 332 138 450 Q300 486 462 450 Q438 332 350 268 Z" fill="#FFF6E8" stroke="#E4CBB8" stroke-width="1.8"/>
+      <path d="M278 272 L322 272 L344 456 L256 456 Z" fill="#FFFFFF" fill-opacity="0.72"/>
+      <path d="M144 448 Q154.4 474 164.8 448 Q175.2 474 185.6 448 Q196 474 206.4 448 Q216.8 474 227.2 448 Q237.60000000000002 474 248 448 Q258.4 474 268.8 448 Q279.20000000000005 474 289.6 448 Q300 474 310.4 448 Q320.8 474 331.20000000000005 448 Q341.6 474 352 448 Q362.4 474 372.8 448 Q383.20000000000005 474 393.6 448 Q404 474 414.40000000000003 448 Q424.8 474 435.2 448 Q445.6 474 456 448 L456 438 L144 438 Z" fill="#FFFFFF" stroke="#F0D0DA" stroke-width="1.4"/>
+      <circle cx="300" cy="206" r="4" fill="#E8C6A8"/>
+      <circle cx="300" cy="226" r="4" fill="#E8C6A8"/>
+      <circle cx="300" cy="246" r="4" fill="#E8C6A8"/>
+      <g transform="translate(300,178) scale(0.8)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#C97590"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#C97590"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#E6A0B5"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#E6A0B5"/>
+    <circle cx="0" cy="1" r="6.5" fill="#C97590"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+      <g transform="translate(300,268) scale(1.05)">
+    <path d="M-4 4 L-18 32 L-7 27 L0 8 Z" fill="#C97590"/>
+    <path d="M4 4 L18 32 L7 27 L0 8 Z" fill="#C97590"/>
+    <ellipse cx="-16" cy="0" rx="16" ry="10" transform="rotate(-14 -16 0)" fill="#E6A0B5"/>
+    <ellipse cx="16" cy="0" rx="16" ry="10" transform="rotate(14 16 0)" fill="#E6A0B5"/>
+    <circle cx="0" cy="1" r="6.5" fill="#C97590"/>
+    <circle cx="0" cy="1" r="3" fill="#FFF8F6"/>
+  </g>
+    </g>
+  
+</svg>

@@ -1,0 +1,137 @@
+:root {
+  --bg-cream: #fff9f7;
+  --surface: #ffffff;
+  --surface-blush: #fff2f5;
+  --surface-soft: #fff6f8;
+  --accent: #d96b8a;
+  --accent-hover: #c15272;
+  --accent-soft: #fce6ec;
+  --gold: #e4c0a2;
+  --border-lace: #f2d7df;
+  --ink: #3d242c;
+  --ink-muted: #7a5460;
+  --status-owned: #d96b8a;
+  --status-preorder: #c98a3e;
+  --status-wishlist: #9a6fd1;
+  --status-sold: #8b7e82;
+  --shadow-cream: 0 12px 32px -12px rgba(173, 102, 124, 0.25);
+  --shadow-card: 0 6px 20px -8px rgba(169, 98, 120, 0.16);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-cream);
+  background-image:
+    radial-gradient(#f2d7df 1.25px, transparent 1.25px),
+    linear-gradient(45deg, rgba(255, 242, 245, 0.62) 25%, transparent 25%, transparent 75%, rgba(255, 242, 245, 0.62) 75%),
+    linear-gradient(-45deg, rgba(255, 242, 245, 0.62) 25%, transparent 25%, transparent 75%, rgba(255, 242, 245, 0.62) 75%);
+  background-size: 26px 26px, 34px 34px, 34px 34px;
+  background-position: 0 0, 0 0, 17px 17px;
+  color: var(--ink);
+  font-family: 'Quicksand', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+  overflow-x: clip;
+}
+
+.font-display {
+  font-family: 'Cormorant Garamond', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+}
+
+.font-brand {
+  font-family: 'Cormorant Garamond', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.lace-card {
+  background-color: var(--surface);
+  border: 1.5px solid #edd0da;
+  border-radius: 24px;
+  box-shadow: var(--shadow-card);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dollhouse-card {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface);
+  border: 2px solid rgba(228, 192, 162, 0.78);
+  border-radius: 26px;
+  box-shadow: var(--shadow-card);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lace-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-cream);
+  border-color: #d9a7b8;
+}
+
+.cameo-medallion {
+  background: linear-gradient(180deg, #ffffff 0%, #fff4f7 100%);
+  border: 2px solid var(--gold);
+  box-shadow: 0 3px 12px -4px rgba(173, 102, 124, 0.2), inset 0 0 0 2px #ffffff;
+}
+
+.btn-primary {
+  background-color: var(--accent);
+  color: #ffffff;
+  border: 1px solid transparent;
+  box-shadow: 0 4px 12px -4px rgba(217, 107, 138, 0.45);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-soft {
+  background-color: var(--surface-blush);
+  color: var(--ink);
+  border: 1.5px solid var(--border-lace);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-soft:hover:not(:disabled) {
+  background-color: #fde6ed;
+  border-color: #e9b9c8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lace-card,
+  .dollhouse-card,
+  .btn-primary,
+  .btn-soft {
+    transition: none;
+  }
+  .lace-card-interactive:hover {
+    transform: none;
+  }
+}

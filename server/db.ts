@@ -1,0 +1,180 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export type Db = DatabaseSync;
+
+export function createDatabase(dbPath: string): Db {
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const db = new DatabaseSync(dbPath);
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.exec('PRAGMA journal_mode = WAL;');
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      nickname TEXT NOT NULL,
+      avatar_url TEXT NOT NULL DEFAULT '',
+      bio TEXT NOT NULL DEFAULT '',
+      role TEXT NOT NULL DEFAULT 'user',
+      friend_code TEXT UNIQUE NOT NULL,
+      share_slug TEXT UNIQUE NOT NULL,
+      public_share_enabled INTEGER NOT NULL DEFAULT 1,
+      hide_prices_from_friends INTEGER NOT NULL DEFAULT 0,
+      is_demo INTEGER NOT NULL DEFAULT 0,
+      is_disabled INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS invite_codes (
+      code TEXT PRIMARY KEY,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      max_uses INTEGER NOT NULL DEFAULT 10,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      note TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS wardrobe_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      brand TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'owned',
+      color TEXT NOT NULL DEFAULT '',
+      size TEXT NOT NULL DEFAULT '',
+      style_tag TEXT NOT NULL DEFAULT '',
+      channel TEXT NOT NULL DEFAULT '',
+      deposit_price REAL,
+      balance_price REAL,
+      total_price REAL,
+      balance_due_date TEXT NOT NULL DEFAULT '',
+      purchase_date TEXT NOT NULL DEFAULT '',
+      expected_ship_date TEXT NOT NULL DEFAULT '',
+      images_json TEXT NOT NULL DEFAULT '[]',
+      notes TEXT NOT NULL DEFAULT '',
+      is_private INTEGER NOT NULL DEFAULT 0,
+      is_demo INTEGER NOT NULL DEFAULT 0,
+      source_item_id INTEGER,
+      catalog_item_id INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS catalog_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      brand TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'JSK',
+      color TEXT NOT NULL DEFAULT '',
+      style_tag TEXT NOT NULL DEFAULT '',
+      release_year TEXT NOT NULL DEFAULT '',
+      reference_price REAL,
+      images_json TEXT NOT NULL DEFAULT '[]',
+      notes TEXT NOT NULL DEFAULT '',
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      usage_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_catalog_brand_cat ON catalog_items(brand, category);
+
+    CREATE TABLE IF NOT EXISTS coords (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      worn_date TEXT NOT NULL DEFAULT '',
+      occasion TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      photos_json TEXT NOT NULL DEFAULT '[]',
+      is_private INTEGER NOT NULL DEFAULT 0,
+      is_demo INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS coord_items (
+      coord_id INTEGER NOT NULL REFERENCES coords(id) ON DELETE CASCADE,
+      item_id INTEGER NOT NULL REFERENCES wardrobe_items(id) ON DELETE CASCADE,
+      PRIMARY KEY (coord_id, item_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS friendships (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      requester_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      addressee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL,
+      UNIQUE(requester_id, addressee_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS item_likes (
+      item_id INTEGER NOT NULL REFERENCES wardrobe_items(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (item_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS item_comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      item_id INTEGER NOT NULL REFERENCES wardrobe_items(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_wardrobe_user_status ON wardrobe_items(user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_coords_user ON coords(user_id);
+    CREATE INDEX IF NOT EXISTS idx_friendships_pair ON friendships(requester_id, addressee_id);
+    CREATE INDEX IF NOT EXISTS idx_comments_item ON item_comments(item_id);
+
+    CREATE TABLE IF NOT EXISTS feedback_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category TEXT NOT NULL DEFAULT 'suggestion',
+      content TEXT NOT NULL,
+      contact TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'unread',
+      admin_reply TEXT NOT NULL DEFAULT '',
+      replied_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      replied_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feedback_user_status ON feedback_messages(user_id, status);
+  `);
+
+  const cols = db.prepare('PRAGMA table_info(wardrobe_items)').all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === 'catalog_item_id')) {
+    db.exec('ALTER TABLE wardrobe_items ADD COLUMN catalog_item_id INTEGER');
+  }
+
+  const userCols = db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>;
+  if (!userCols.some((c) => c.name === 'is_disabled')) {
+    db.exec('ALTER TABLE users ADD COLUMN is_disabled INTEGER NOT NULL DEFAULT 0');
+  }
+
+  return db;
+}
+
+export function safeJsonParseArray(raw: unknown): string[] {
+  if (typeof raw !== 'string' || !raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
