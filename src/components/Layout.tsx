@@ -1,15 +1,28 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { BookHeart, Download, HeartHandshake, Plus, Shirt, UserRound, WalletCards } from 'lucide-react';
+import {
+  BookHeart,
+  Download,
+  HeartHandshake,
+  Plus,
+  Shirt,
+  Smartphone,
+  UserRound,
+  WalletCards,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { assetUrl } from '../lib/config';
+import {
+  APP_VERSION,
+  detectClientEnv,
+  dismissAppBanner,
+  isAppBannerDismissed,
+  shouldShowAppPromo,
+} from '../lib/native';
+import { AppDownloadModal } from './AppDownloadPanel';
 import { CameoBrand } from './DollhouseDecor';
 import { LaceDivider } from './LaceDivider';
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
 
 const NAV_ITEMS = [
   { to: '/', label: '衣橱', icon: Shirt },
@@ -29,22 +42,25 @@ export function Layout({
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
 
-  useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setInstallEvent(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
+  const [env] = useState(() => detectClientEnv());
+  const showPromo = shouldShowAppPromo();
+  const [bannerDismissed, setBannerDismissed] = useState(() => isAppBannerDismissed());
+  const [showDownloadModal, setShowDownloadModal] = useState(false);
 
-  const handleInstall = async () => {
-    if (!installEvent) return;
-    await installEvent.prompt();
-    await installEvent.userChoice;
-    setInstallEvent(null);
+  const showAndroidHeaderBtn = showPromo && env === 'android';
+  const showTopBanner = showPromo && env !== 'android' && !bannerDismissed;
+
+  const bannerCopy =
+    env === 'ios'
+      ? { text: '添加 LOVELO 到主屏幕', btn: '查看步骤' }
+      : env === 'wechat'
+        ? { text: '点右上角 ··· 在浏览器打开下载 App', btn: '查看指引' }
+        : { text: `LOVELO 手机 App (${APP_VERSION})`, btn: '扫码 / 下载' };
+
+  const handleDismissBanner = () => {
+    dismissAppBanner(7);
+    setBannerDismissed(true);
   };
 
   const handleAddClick = () => {
@@ -73,7 +89,10 @@ export function Layout({
                   to={item.to}
                   end={item.to === '/'}
                   className={({ isActive }) => {
-                    const active = isActive || (item.to === '/me' && (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
+                    const active =
+                      isActive ||
+                      (item.to === '/me' &&
+                        (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
                     return `px-3.5 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
                       active
                         ? 'bg-[var(--surface-blush)] text-[var(--accent-hover)] font-bold border border-[var(--border-lace)]'
@@ -86,16 +105,15 @@ export function Layout({
               ))}
             </nav>
 
-            <div className="flex items-center gap-2.5 shrink-0">
-              {installEvent && (
+            <div className="flex items-center gap-2 shrink-0">
+              {showAndroidHeaderBtn && (
                 <button
                   type="button"
-                  onClick={handleInstall}
-                  className="btn-soft hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
-                  title="安装 LOVELO 到桌面"
+                  onClick={() => setShowDownloadModal(true)}
+                  className="btn-soft inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  安装应用
+                  下载 App
                 </button>
               )}
 
@@ -130,6 +148,38 @@ export function Layout({
             </div>
           </div>
         </div>
+
+        {/* Plan 2 Banner for iOS / WeChat & QQ / Desktop */}
+        {showTopBanner && (
+          <div className="bg-[var(--surface-blush)] border-y border-[var(--border-lace)]">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-6 h-6 rounded-lg bg-white border border-[var(--gold)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                  <Smartphone className="w-3.5 h-3.5" />
+                </span>
+                <span className="font-semibold text-[var(--ink)] truncate">{bannerCopy.text}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowDownloadModal(true)}
+                  className="px-3 py-1 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold cursor-pointer transition-colors"
+                >
+                  {bannerCopy.btn}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDismissBanner}
+                  aria-label="关闭提示"
+                  className="p-1 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <LaceDivider />
       </header>
 
@@ -164,7 +214,10 @@ export function Layout({
                 to={item.to}
                 end={item.to === '/'}
                 className={({ isActive }) => {
-                  const active = isActive || (item.to === '/me' && (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
+                  const active =
+                    isActive ||
+                    (item.to === '/me' &&
+                      (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
                   return `flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
                     active ? 'text-[var(--accent-hover)] font-semibold' : 'text-[var(--ink-muted)]'
                   }`;
@@ -177,6 +230,12 @@ export function Layout({
           })}
         </div>
       </nav>
+
+      <AppDownloadModal
+        open={showDownloadModal}
+        env={env}
+        onClose={() => setShowDownloadModal(false)}
+      />
     </div>
   );
 }

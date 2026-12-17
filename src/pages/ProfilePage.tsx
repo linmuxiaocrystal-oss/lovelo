@@ -19,7 +19,7 @@ import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { api, type StatsSummary } from '../lib/api';
 import { assetUrl } from '../lib/config';
-import { isNativeApp, isStandalonePwa } from '../lib/native';
+import { shouldShowAppPromo } from '../lib/native';
 
 export function ProfilePage() {
   const { user, logout } = useAuth();
@@ -209,9 +209,9 @@ export function ProfilePage() {
             </>
           )}
 
-          {!isNativeApp() && !isStandalonePwa() && (
+          {shouldShowAppPromo() && (
             <Link
-              to="/me/app"
+              to="/download"
               className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[var(--surface-soft)] transition-colors"
             >
               <div className="flex items-center gap-3.5 min-w-0">

@@ -74,6 +74,7 @@ export function App() {
             }
           />
           <Route path="/share/:slug" element={<PublicSharePage />} />
+          <Route path="/download" element={<AppDownloadPage />} />
           <Route
             path="/"
             element={
@@ -178,14 +179,7 @@ export function App() {
               </RequireAuth>
             }
           />
-          <Route
-            path="/me/app"
-            element={
-              <RequireAuth>
-                <AppDownloadPage />
-              </RequireAuth>
-            }
-          />
+          <Route path="/me/app" element={<Navigate to="/download" replace />} />
           <Route path="/settings" element={<Navigate to="/me/settings" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
