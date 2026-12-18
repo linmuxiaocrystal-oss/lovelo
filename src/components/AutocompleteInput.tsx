@@ -19,6 +19,11 @@ const BRAND_ALIASES: Record<string, string[]> = {
   'MA*RS': ['mars'],
   DearMyLove: ['dml', '梦展望'],
   'Honey Cinnamon': ['hc'],
+  GALFY: ['ガルフィー', '狗头'],
+  'KRY clothing': ['kry'],
+  DimMoire: ['dim', 'ディムモアール'],
+  Amilige: ['アミリージュ'],
+  REFLEM: ['レフレム'],
 };
 
 interface AutocompleteInputProps {

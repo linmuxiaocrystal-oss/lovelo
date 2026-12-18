@@ -887,7 +887,7 @@ export function CatalogPage() {
                 rows={5}
                 value={loliUrlsText}
                 onChange={(e) => setLoliUrlsText(e.target.value)}
-                placeholder={'https://lolibrary.org/items/angelic-pretty-...\nhttps://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/...\nhttps://ailand-store.jp/products/...'}
+                placeholder={'https://lolibrary.org/items/angelic-pretty-...\nhttps://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/...\nhttps://www.acrotokyo.com/c/item/...\nhttps://www.kry.tokyo/items/...'}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] text-xs font-mono"
               />
 

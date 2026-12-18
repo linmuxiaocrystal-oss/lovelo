@@ -2,7 +2,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type ImportSourceKind = 'lolibrary' | 'tokyokawaiilife' | 'ailand' | 'dreamvs' | 'lilimpark';
+export type ImportSourceKind =
+  | 'lolibrary'
+  | 'tokyokawaiilife'
+  | 'ailand'
+  | 'dreamvs'
+  | 'lilimpark'
+  | 'acrotokyo'
+  | 'kry'
+  | 'amilige';
 
 const ALLOWED_PAGE_HOSTS = new Set([
   'lolibrary.org',
@@ -15,6 +23,12 @@ const ALLOWED_PAGE_HOSTS = new Set([
   'www.dreamvs.jp',
   'lilimpark.jp',
   'www.lilimpark.jp',
+  'acrotokyo.com',
+  'www.acrotokyo.com',
+  'kry.tokyo',
+  'www.kry.tokyo',
+  'a-am-studio.jp',
+  'www.a-am-studio.jp',
 ]);
 
 const ALLOWED_IMAGE_HOSTS = new Set([
@@ -25,6 +39,8 @@ const ALLOWED_IMAGE_HOSTS = new Set([
   'www.tokyokawaiilife.jp',
   'cdn.shopify.com',
   'makeshop-multi-images.akamaized.net',
+  'acrotokyo.itembox.cloud',
+  'baseec-img-mng.akamaized.net',
 ]);
 
 const MIME_TO_EXT: Record<string, string> = {
@@ -39,8 +55,8 @@ const USER_AGENT =
 
 function decodeHtmlEntities(input: string): string {
   return input
-    .replace(/&#039;/g, "'")
-    .replace(/&#39;/g, "'")
+    .replace(/&#039;|&#39;/g, "'")
+    .replace(/&#x3d;/gi, '=')
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -74,7 +90,12 @@ export function detectImportSource(url: URL): ImportSourceKind {
   if (host === 'ailand-store.jp' || host === 'www.ailand-store.jp') return 'ailand';
   if (host === 'dreamvs.jp' || host === 'www.dreamvs.jp') return 'dreamvs';
   if (host === 'lilimpark.jp' || host === 'www.lilimpark.jp') return 'lilimpark';
-  throw new Error('暂不支持该网站链接，目前支持 Lolibrary、Liz Lisa / Ailand / DearMyLove / MA*RS 官网');
+  if (host === 'acrotokyo.com' || host === 'www.acrotokyo.com') return 'acrotokyo';
+  if (host === 'kry.tokyo' || host === 'www.kry.tokyo') return 'kry';
+  if (host === 'a-am-studio.jp' || host === 'www.a-am-studio.jp') return 'amilige';
+  throw new Error(
+    '暂不支持该网站链接，目前支持 Lolibrary、Liz Lisa、MA*RS、ACRO TOKYO (REFLEM/DimMoire/GALFY)、KRY、Amilige 官网',
+  );
 }
 
 export function validateLolibraryItemUrl(raw: string): URL {
@@ -86,7 +107,7 @@ export function validateLolibraryItemUrl(raw: string): URL {
   }
   if (url.protocol !== 'https:' || !ALLOWED_PAGE_HOSTS.has(url.hostname.toLowerCase())) {
     throw new Error(
-      '仅支持 Lolibrary、Liz Lisa (tokyokawaiilife.jp)、Ank Rouge (ailand-store.jp)、DearMyLove (dreamvs.jp)、MA*RS (lilimpark.jp) 商品链接',
+      '仅支持 Lolibrary、Liz Lisa、MA*RS、ACRO TOKYO (REFLEM/DimMoire/GALFY)、KRY、Amilige 官网商品链接',
     );
   }
 
@@ -103,13 +124,22 @@ export function validateLolibraryItemUrl(raw: string): URL {
     if (!okFutureShop && !okGoods) {
       throw new Error('请粘贴具体的 Tokyo Kawaii Life（Liz Lisa）商品详情页链接');
     }
-  } else if (kind === 'ailand' || kind === 'dreamvs') {
+  } else if (kind === 'ailand' || kind === 'dreamvs' || kind === 'amilige') {
     if (!/\/products\/[^/?#]+/i.test(url.pathname)) {
       throw new Error('请粘贴具体的 /products/... 商品详情页链接');
     }
   } else if (kind === 'lilimpark') {
     if (!/^\/shopdetail\/[0-9A-Za-z_-]+/i.test(url.pathname)) {
       throw new Error('请粘贴具体的 lilimpark.jp/shopdetail/... 商品详情页链接');
+    }
+  } else if (kind === 'acrotokyo') {
+    const m = url.pathname.match(/^\/c\/(?:item|[^/]+)\/([A-Za-z0-9_-]+)(?:\/)?$/i);
+    if (!m?.[1] || !/\d/.test(m[1])) {
+      throw new Error('请粘贴具体的 acrotokyo.com/c/item/... 商品详情页链接');
+    }
+  } else if (kind === 'kry') {
+    if (!/^\/items\/\d+(?:\/)?$/.test(url.pathname)) {
+      throw new Error('请粘贴具体的 kry.tokyo/items/... 商品详情页链接');
     }
   }
 
@@ -118,23 +148,39 @@ export function validateLolibraryItemUrl(raw: string): URL {
 
 function mapCategory(text: string): string {
   const t = text.toLowerCase();
-  if (/セットアップ|\bsetup\b|set\s*up|salopette|サロペット|\bset\b|coat|コート|cape|ケープ|ポンチョ|jacket|ジャケット/.test(t)) {
+  if (
+    /ジャージセットアップ|セットアップ|\bsetup\b|set\s*up|salopette|サロペット|\bset\b|coat|コート|cape|ケープ|ポンチョ|jacket|ジャケット|アウター/.test(
+      t,
+    )
+  ) {
     return 'SET';
   }
   if (/\bjsk\b|jumper\s*skirt|jumperskirt|ジャンパースカート|ジャンスカ/.test(t)) return 'JSK';
   if (/\bop\b|one\s*piece|onepiece|ワンピース|ドレス/.test(t)) return 'OP';
   if (/\bskirt\b|\bsk\b|overskirt|スカート|スカパン|キュロット/.test(t)) return 'SK';
-  if (/\bblouse\b|cutsew|cardigan|bolero|knitwear|ブラウス|シャツ|ニット|カーディガン|ボレロ|トップス|カットソー|パーカー|プルオーバー/.test(t)) {
+  if (
+    /\bblouse\b|cutsew|cardigan|bolero|knitwear|hoodie|parka|sweatshirt|t-shirt|\btee\b|ブラウス|シャツ|ニット|カーディガン|ボレロ|トップス|カットソー|パーカー|フーディー|トレーナー|スウェット|tシャツ|ロンt|ジャージ|ブルゾン|プルオーバー/.test(
+      t,
+    )
+  ) {
     return 'BLOUSE';
   }
-  if (/headwear|headdress|bonnet|hat|hair|headband|\bkc\b|beret|clip|comb|toque|ヘッドドレス|カチューシャ|ボンネット|ベレー|ハット|リボンクリップ|ヘア/.test(t)) {
+  if (
+    /headwear|headdress|bonnet|hat|hair|headband|\bkc\b|beret|clip|comb|toque|\bcap\b|ヘッドドレス|カチューシャ|ボンネット|ベレー|ハット|キャップ|帽|リボンクリップ|ヘア/.test(
+      t,
+    )
+  ) {
     return 'KC';
   }
   if (/petticoat|bloomers|pannier|パニエ|ペチコート|ドロワーズ/.test(t)) return 'PETTICOAT';
   if (/shoes|boots|socks|otk|tights|mary\s*jane|シューズ|パンプス|ブーツ|ローファー|ソックス|靴下/.test(t)) {
     return 'SHOES';
   }
-  if (/\bbag\b|pouch|parasol|umbrella|jewelry|necklace|ring|brooch|choker|wristcuff|バッグ|リュック|ポシェット|痛バ|パラソル|傘|ネックレス|チョーカー|リング/.test(t)) {
+  if (
+    /\bbag\b|pouch|parasol|umbrella|jewelry|necklace|ring|brooch|choker|wristcuff|backpack|rucksack|harness|バッグ|リュック|ポシェット|ハーネス|痛バ|パラソル|傘|ネックレス|チョーカー|リング/.test(
+      t,
+    )
+  ) {
     return 'ACCESSORY';
   }
   return 'OP';
@@ -152,14 +198,18 @@ function mapColor(text: string): string {
   if (/brown|beige|camel|chocolate|mocha|cocoa|ブラウン|ベージュ|茶|キャメル|チョコ|モカ/.test(t)) {
     return '奶茶棕';
   }
-  if (/black|noir|クロ|ブラック|黒/.test(t)) return '纯黑';
+  if (/black|noir|クロ|ブラック|黒|blk/.test(t)) return '纯黑';
   if (/kinari|generated|生成り/.test(t)) return '生成色';
   return '';
 }
 
 function mapStyleTag(brand: string, text: string): string {
   const combined = `${brand} ${text}`.toLowerCase();
-  if (/地雷|jirai|subcul|ma\*rs|mars|ank rouge|jamie/.test(combined)) {
+  if (
+    /地雷|jirai|subcul|ma\*rs|mars|ank rouge|jamie|reflem|dimmoire|galfy|kry|amilige|travas|civarize|ililil/.test(
+      combined,
+    )
+  ) {
     return '地雷系';
   }
   if (/量産|量产|ryousan|liz lisa|rojita|dearmylove|evelyn|secret honey|honey cinnamon/.test(combined)) {
@@ -332,11 +382,22 @@ export function parseTokyoKawaiiLifeHtml(html: string, sourceUrl: string): Parse
 
   const imageUrls = filterAllowedImages(rankedImgs, 6);
 
+  const itempropPrice = html.match(/itemprop=["']price["'][^>]*content=["']([\d,]+)["']/i)?.[1];
   const plainText = stripTags(
     html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' '),
   );
-  const priceCandidates = [...plainText.matchAll(/([\d,]{4,})\s*円/g)].map((m) => m[1]);
-  const jpyStr = priceCandidates[0] ? `${priceCandidates[0]} JPY` : '';
+  const priceNums = [...plainText.matchAll(/([\d,]{4,})\s*円/g)]
+    .map((m) => m[1])
+    .filter((str) => {
+      const n = Number(str.replace(/,/g, ''));
+      return Number.isFinite(n) && n >= 1000;
+    });
+  const preferredPrice =
+    itempropPrice ||
+    priceNums.find((s) => Number(s.replace(/,/g, '')) > 5500) ||
+    priceNums[0] ||
+    '';
+  const jpyStr = preferredPrice ? `${preferredPrice} JPY` : '';
 
   const noteParts: string[] = [];
   if (jpyStr) noteParts.push(`发售价 ¥${jpyStr}`);
@@ -366,7 +427,7 @@ function cleanStoreProductTitle(raw: string): string {
 export function parseShopifyProductJson(
   payload: unknown,
   sourceUrl: string,
-  sourceKind: 'ailand' | 'dreamvs',
+  sourceKind: 'ailand' | 'dreamvs' | 'amilige',
 ): ParsedLolibraryItem {
   const product = (payload as {
     product?: {
@@ -398,6 +459,11 @@ export function parseShopifyProductJson(
     brand = /DearMyLove/i.test(product.vendor || '') || /DearMyLove/i.test(sourceUrl)
       ? 'DearMyLove'
       : product.vendor?.trim() || 'DearMyLove';
+  } else if (sourceKind === 'amilige') {
+    brand =
+      /Amilige|アミリージュ/i.test(`${combinedText} ${product.vendor || ''} ${sourceUrl}`)
+        ? 'Amilige'
+        : product.vendor?.trim() || 'Amilige';
   } else {
     if (/Jamie\s*エーエヌケー|jamieank/i.test(combinedText)) brand = 'Jamie エーエヌケー';
     else if (/Ank\s*Rouge/i.test(combinedText)) brand = 'Ank Rouge';
@@ -409,7 +475,7 @@ export function parseShopifyProductJson(
 
   const category = mapCategory(`${product.product_type || ''} ${cleanTitle}`);
   const color = mapColor(`${cleanTitle} ${product.variants?.[0]?.title || ''}`);
-  const style_tag = mapStyleTag(brand, combinedText);
+  const style_tag = sourceKind === 'amilige' ? '地雷系' : mapStyleTag(brand, combinedText);
 
   const rawImages = Array.isArray(product.images)
     ? product.images.map((i) => i?.src || '').filter(Boolean)
@@ -422,7 +488,9 @@ export function parseShopifyProductJson(
   if (Number.isFinite(priceNum) && priceNum > 0) {
     noteParts.push(`发售价 ¥${Math.round(priceNum)} JPY`);
   }
-  noteParts.push(`${sourceKind === 'dreamvs' ? 'DearMyLove' : 'Ailand'}: ${sourceUrl}`);
+  const sourceLabel =
+    sourceKind === 'dreamvs' ? 'DearMyLove' : sourceKind === 'amilige' ? 'Amilige' : 'Ailand';
+  noteParts.push(`${sourceLabel}: ${sourceUrl}`);
 
   return {
     name: cleanTitle.slice(0, 80),
@@ -487,6 +555,123 @@ export function parseLilimparkHtml(html: string, sourceUrl: string): ParsedLolib
   };
 }
 
+export function parseAcroTokyoHtml(html: string, sourceUrl: string): ParsedLolibraryItem {
+  const ogTitle = extractMetaTag(html, 'property', 'og:title');
+  const titleTag = stripTags(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
+  const rawTitle = (ogTitle || titleTag).replace(/\s*[|｜]\s*アクロトーキョー.*$/i, '').trim();
+  if (!rawTitle) {
+    throw new Error('未能从 ACRO TOKYO 页面识别到商品名称');
+  }
+
+  let brand = 'ACRO TOKYO';
+  if (/REFLEM|レフレム/i.test(rawTitle)) brand = 'REFLEM';
+  else if (/DimMoire|ディムモアール/i.test(rawTitle)) brand = 'DimMoire';
+  else if (/GALFY|ガルフィー/i.test(rawTitle)) brand = 'GALFY';
+  else if (/TRAVAS\s*TOKYO|トラバス/i.test(rawTitle)) brand = 'TRAVAS TOKYO';
+  else if (/CIVARIZE/i.test(rawTitle)) brand = 'CIVARIZE';
+  else if (/ILILIL|イルイルイル/i.test(rawTitle)) brand = 'ILILIL';
+
+  const name = rawTitle
+    .replace(/^(?:REFLEM|DimMoire|GALFY|TRAVAS\s*TOKYO|CIVARIZE|ILILIL)\s*(?:【[^】]+】)?\s*/i, '')
+    .replace(/\/全\d+色$/i, '')
+    .trim() || rawTitle;
+
+  const category = mapCategory(name);
+  const color = mapColor(name);
+  const style_tag = '地雷系';
+
+  const rawImgs: string[] = [];
+  const ogImg = extractMetaTag(html, 'property', 'og:image');
+  if (ogImg) rawImgs.push(ogImg);
+
+  for (const m of html.matchAll(
+    /https:\/\/acrotokyo\.itembox\.cloud\/product\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s"'<>]*)?/gi,
+  )) {
+    rawImgs.push(decodeHtmlEntities(m[0]));
+  }
+
+  const rankedImgs = [...rawImgs].sort((a, b) => {
+    const score = (u: string) => {
+      if (/size=xl/i.test(u)) return 4;
+      if (/size=l/i.test(u)) return 3;
+      if (/size=xs|size=s/i.test(u)) return 0;
+      return 2;
+    };
+    return score(b) - score(a);
+  });
+
+  const imageUrls = filterAllowedImages(rankedImgs, 6);
+
+  const priceVal =
+    html.match(/fs-c-price__value[^>]*>\s*([\d,]+)/i)?.[1] ||
+    html.match(/"price"\s*:\s*["']?([\d,]+)/i)?.[1] ||
+    '';
+  const noteParts: string[] = [];
+  if (priceVal) noteParts.push(`发售价 ¥${priceVal} JPY`);
+  noteParts.push(`ACRO TOKYO: ${sourceUrl}`);
+
+  return {
+    name: name.slice(0, 80),
+    brand,
+    category,
+    color,
+    style_tag,
+    release_year: String(new Date().getFullYear()),
+    reference_price: null,
+    imageUrls,
+    notes: noteParts.join(' · ').slice(0, 500),
+    sourceUrl,
+  };
+}
+
+export function parseKryBaseHtml(html: string, sourceUrl: string): ParsedLolibraryItem {
+  const ogTitle = extractMetaTag(html, 'property', 'og:title');
+  const titleTag = stripTags(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
+  const rawTitle = (ogTitle || titleTag).replace(/\s*\|\s*KRY\s*clothing.*$/i, '').trim();
+  if (!rawTitle) {
+    throw new Error('未能从 KRY clothing 页面识别到商品名称');
+  }
+
+  const name = cleanStoreProductTitle(rawTitle) || rawTitle;
+  const brand = 'KRY clothing';
+  const category = mapCategory(name);
+  const color = mapColor(name);
+  const style_tag = '地雷系';
+
+  const rawImgs: string[] = [];
+  const ogImg = extractMetaTag(html, 'property', 'og:image');
+  if (ogImg) rawImgs.push(ogImg);
+
+  for (const m of html.matchAll(
+    /https:\/\/baseec-img-mng\.akamaized\.net\/images\/item\/origin\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s"'<>]*)?/gi,
+  )) {
+    rawImgs.push(decodeHtmlEntities(m[0]));
+  }
+
+  const imageUrls = filterAllowedImages(rawImgs, 6);
+
+  const plainText = stripTags(
+    html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' '),
+  );
+  const priceMatch = plainText.match(/(?:¥|￥)\s*([\d,]{3,})/) || plainText.match(/([\d,]{3,})\s*円/);
+  const noteParts: string[] = [];
+  if (priceMatch?.[1]) noteParts.push(`发售价 ¥${priceMatch[1]} JPY`);
+  noteParts.push(`KRY clothing: ${sourceUrl}`);
+
+  return {
+    name: name.slice(0, 80),
+    brand,
+    category,
+    color,
+    style_tag,
+    release_year: String(new Date().getFullYear()),
+    reference_price: null,
+    imageUrls,
+    notes: noteParts.join(' · ').slice(0, 500),
+    sourceUrl,
+  };
+}
+
 export async function mirrorLolibraryImages(imageUrls: string[], uploadsDir: string): Promise<string[]> {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const localUrls: string[] = [];
@@ -522,7 +707,7 @@ export async function fetchAndImportLolibraryUrl(rawUrl: string, uploadsDir: str
   const kind = detectImportSource(validUrl);
   let parsed: ParsedLolibraryItem;
 
-  if (kind === 'ailand' || kind === 'dreamvs') {
+  if (kind === 'ailand' || kind === 'dreamvs' || kind === 'amilige') {
     const prodMatch = validUrl.pathname.match(/\/products\/([^/?#]+)/i);
     if (!prodMatch?.[1]) {
       throw new Error('未能从链接中解析出商品标识');
@@ -558,6 +743,10 @@ export async function fetchAndImportLolibraryUrl(rawUrl: string, uploadsDir: str
       parsed = parseTokyoKawaiiLifeHtml(html, validUrl.toString());
     } else if (kind === 'lilimpark') {
       parsed = parseLilimparkHtml(html, validUrl.toString());
+    } else if (kind === 'acrotokyo') {
+      parsed = parseAcroTokyoHtml(html, validUrl.toString());
+    } else if (kind === 'kry') {
+      parsed = parseKryBaseHtml(html, validUrl.toString());
     } else {
       parsed = parseLolibraryHtml(html, validUrl.toString());
     }

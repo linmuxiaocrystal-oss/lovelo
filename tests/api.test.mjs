@@ -7,6 +7,8 @@ import test from 'node:test';
 import { createApp } from '../dist/server/app.js';
 import { createDatabase } from '../dist/server/db.js';
 import {
+  parseAcroTokyoHtml,
+  parseKryBaseHtml,
   parseLilimparkHtml,
   parseLolibraryHtml,
   parseShopifyProductJson,
@@ -821,6 +823,10 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.ok(validateLolibraryItemUrl('https://ailand-store.jp/products/ank-rouge-dress-01'));
   assert.ok(validateLolibraryItemUrl('https://dreamvs.jp/collections/dearmylove/products/536344?variant=123'));
   assert.ok(validateLolibraryItemUrl('https://lilimpark.jp/shopdetail/000000007288'));
+  assert.ok(validateLolibraryItemUrl('https://www.acrotokyo.com/c/item/rf26-i19'));
+  assert.ok(validateLolibraryItemUrl('https://www.kry.tokyo/items/167274287'));
+  assert.ok(validateLolibraryItemUrl('https://a-am-studio.jp/collections/amilige/products/amilige-setup-01'));
+  assert.throws(() => validateLolibraryItemUrl('https://www.acrotokyo.com/c/reflem'));
   assert.throws(() => validateLolibraryItemUrl('http://127.0.0.1/products/evil'));
   assert.throws(() => validateLolibraryItemUrl('https://evil.example.com/products/foo'));
   assert.throws(() => validateLolibraryItemUrl('https://www.tokyokawaiilife.jp/fs/lizlisaadmin/c/all-dresses'));
@@ -830,6 +836,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
       <meta property="og:title" content="Salon de Fraise セットアップ" />
       <meta property="og:image" content="https://lizlisaadmin.fs-storage.jp/fs2cabinet/461/461-6370-0/461-6370-0-m-01-pl.jpg" />
     </head><body>
+      <div>送料3,850円以上で無料</div>
       <div>24,200円</div>
       <img src="https://lizlisaadmin.fs-storage.jp/fs2cabinet/461/461-6370-0/461-6370-0-m-01-ds.jpg" />
       <img src="https://lizlisaadmin.fs-storage.jp/fs2cabinet/461/461-6370-0/461-6370-0-m-02-pl.jpg" />
@@ -904,6 +911,63 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.equal(marsParsed.category, 'OP');
   assert.equal(marsParsed.style_tag, '地雷系');
   assert.deepEqual(marsParsed.imageUrls, ['https://makeshop-multi-images.akamaized.net/lilimpark/itemimages/0001.jpg']);
+
+  const acroHtml = `
+    <html><head>
+      <meta property="og:title" content="REFLEM【レフレム】クロスラインストーンダメージデニムキャップ/全3色" />
+    </head><body>
+      <span class="fs-c-price__value">6,490</span>
+      <img src="https://acrotokyo.itembox.cloud/product/028/000000002855/000000002855-01.jpg?size&#x3D;xs&amp;w&#x3D;MTAw" />
+      <img src="https://acrotokyo.itembox.cloud/product/028/000000002855/000000002855-01.jpg?size&#x3D;xl&amp;w&#x3D;MTIwMA" />
+      <img src="https://acrotokyo.itembox.cloud/item/acro.png" />
+    </body></html>
+  `;
+  const acroParsed = parseAcroTokyoHtml(acroHtml, 'https://www.acrotokyo.com/c/item/rf26-i19');
+  assert.equal(acroParsed.brand, 'REFLEM');
+  assert.equal(acroParsed.name, 'クロスラインストーンダメージデニムキャップ');
+  assert.equal(acroParsed.category, 'KC');
+  assert.equal(acroParsed.style_tag, '地雷系');
+  assert.ok(acroParsed.notes.includes('6,490 JPY'));
+  assert.equal(
+    acroParsed.imageUrls[0],
+    'https://acrotokyo.itembox.cloud/product/028/000000002855/000000002855-01.jpg?size=xl&w=MTIwMA',
+  );
+
+  const kryHtml = `
+    <html><head>
+      <meta property="og:title" content="【予約】「BRISTLE」ハーネスリュック | KRY clothing " />
+      <meta property="og:image" content="https://baseec-img-mng.akamaized.net/images/item/origin/a35d5ecc.jpg?imformat=generic" />
+    </head><body>
+      <div>¥15,000</div>
+      <img src="https://baseec-img-mng.akamaized.net/images/item/origin/adfe0e54.jpg" />
+    </body></html>
+  `;
+  const kryParsed = parseKryBaseHtml(kryHtml, 'https://www.kry.tokyo/items/167274287');
+  assert.equal(kryParsed.brand, 'KRY clothing');
+  assert.equal(kryParsed.name, '「BRISTLE」ハーネスリュック');
+  assert.equal(kryParsed.category, 'ACCESSORY');
+  assert.equal(kryParsed.style_tag, '地雷系');
+  assert.ok(kryParsed.notes.includes('15,000 JPY'));
+  assert.equal(kryParsed.imageUrls.length, 2);
+
+  const amiligeParsed = parseShopifyProductJson(
+    {
+      product: {
+        title: 'ネクタイ付きブラウス＆フリルパンツセットアップ',
+        vendor: 'Amilige',
+        product_type: 'セットアップ',
+        variants: [{ price: '16280', title: 'ブラック' }],
+        images: [{ src: 'https://cdn.shopify.com/s/files/1/0490/3970/4226/files/amilige1.jpg' }],
+      },
+    },
+    'https://a-am-studio.jp/collections/amilige/products/amilige-setup-01',
+    'amilige',
+  );
+  assert.equal(amiligeParsed.brand, 'Amilige');
+  assert.equal(amiligeParsed.category, 'SET');
+  assert.equal(amiligeParsed.color, '纯黑');
+  assert.equal(amiligeParsed.style_tag, '地雷系');
+  assert.deepEqual(amiligeParsed.imageUrls, ['https://cdn.shopify.com/s/files/1/0490/3970/4226/files/amilige1.jpg']);
 
   // 17. Timed signup bonus promotion (7-day +10 bows without invite code; +12 with invite code; 0 after expiry)
   const promoInitial = await anon('/api/auth/promo');
