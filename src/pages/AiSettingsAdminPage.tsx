@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, KeyRound, Sparkles, Trash2, Wifi } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Globe, KeyRound, Sparkles, Trash2, Wifi } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
-import { api, type AiSettingsAdmin } from '../lib/api';
+import { api, type AiSettingsAdmin, type SearchEngineProvider } from '../lib/api';
 
 export function AiSettingsAdminPage() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [testingSearch, setTestingSearch] = useState(false);
 
   const [enabled, setEnabled] = useState(true);
   const [apiBaseUrl, setApiBaseUrl] = useState('');
@@ -19,6 +20,12 @@ export function AiSettingsAdminPage() {
   const [apiKeyMasked, setApiKeyMasked] = useState('');
   const [model, setModel] = useState('');
   const [bowCost, setBowCost] = useState('1');
+
+  const [searchProvider, setSearchProvider] = useState<SearchEngineProvider>('');
+  const [searchApiKeyInput, setSearchApiKeyInput] = useState('');
+  const [hasSearchApiKey, setHasSearchApiKey] = useState(false);
+  const [searchApiKeyMasked, setSearchApiKeyMasked] = useState('');
+  const [publicBaseUrl, setPublicBaseUrl] = useState('');
 
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -30,6 +37,10 @@ export function AiSettingsAdminPage() {
     setApiKeyMasked(s.api_key_masked);
     setModel(s.model);
     setBowCost(String(s.bow_cost));
+    setSearchProvider(s.search_provider || '');
+    setHasSearchApiKey(s.has_search_api_key);
+    setSearchApiKeyMasked(s.search_api_key_masked);
+    setPublicBaseUrl(s.public_base_url || '');
   };
 
   const loadSettings = useCallback(async () => {
@@ -69,9 +80,13 @@ export function AiSettingsAdminPage() {
         api_key: apiKeyInput.trim() || undefined,
         model: model.trim(),
         bow_cost: safeCost,
+        search_provider: searchProvider,
+        search_api_key: searchApiKeyInput.trim() || undefined,
+        public_base_url: publicBaseUrl.trim(),
       });
       applySettings(res.settings);
       setApiKeyInput('');
+      setSearchApiKeyInput('');
       setNotice('AI 接口配置已保存');
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存配置失败');
@@ -112,6 +127,40 @@ export function AiSettingsAdminPage() {
       setError(err instanceof Error ? err.message : '连接测试失败');
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleClearSearchKey = async () => {
+    if (!window.confirm('确定清除已保存的搜图 API Key 吗？')) return;
+    setSaving(true);
+    setNotice('');
+    setError('');
+    try {
+      const res = await api.adminUpdateAiSettings({ clear_search_api_key: true });
+      applySettings(res.settings);
+      setSearchApiKeyInput('');
+      setNotice('已清除搜图 API Key');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '操作失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTestSearch = async () => {
+    setTestingSearch(true);
+    setNotice('');
+    setError('');
+    try {
+      const res = await api.adminTestSearchSettings({
+        search_provider: searchProvider,
+        search_api_key: searchApiKeyInput.trim() || undefined,
+      });
+      setNotice(`搜图引擎连通成功（${res.latencyMs ?? 0}ms，返回 ${res.resultCount ?? 0} 条）`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '搜图引擎测试失败');
+    } finally {
+      setTestingSearch(false);
     }
   };
 
@@ -232,7 +281,81 @@ export function AiSettingsAdminPage() {
               </div>
             </div>
 
+            <div className="pt-3 border-t border-[var(--border-lace)] space-y-3.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+                <Globe className="w-4 h-4 text-[var(--accent)]" />
+                <span>全网以图搜图引擎（选填 · 覆盖淘宝国牌/闲鱼/新款）</span>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold mb-1">搜图引擎</label>
+                <select
+                  value={searchProvider}
+                  onChange={(e) => setSearchProvider(e.target.value as SearchEngineProvider)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] bg-white text-sm focus:outline-none focus:border-[var(--accent)]"
+                >
+                  <option value="">不启用（仅使用内置官网 + 图鉴比对）</option>
+                  <option value="serper">Serper（Google Lens + 搜图）</option>
+                  <option value="serpapi">SerpApi（Google Lens + 搜图）</option>
+                  <option value="searchapi">SearchApi（Google Lens + 搜图）</option>
+                </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="text-sm font-semibold flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    搜图 API Key
+                  </label>
+                  {hasSearchApiKey && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-[var(--surface-blush)] text-[var(--accent-hover)] font-mono">
+                        已配置 {searchApiKeyMasked}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleClearSearchKey}
+                        disabled={saving}
+                        className="inline-flex items-center gap-0.5 text-xs text-[#B83B5E] hover:underline cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        清除
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  value={searchApiKeyInput}
+                  onChange={(e) => setSearchApiKeyInput(e.target.value)}
+                  placeholder={hasSearchApiKey ? '留空保持当前 Key 不变' : '选填，填写对应平台 API Key'}
+                  autoComplete="new-password"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] bg-white text-sm font-mono focus:outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold mb-1">公网访问基址（选填，供以图搜图读取图片）</label>
+                <input
+                  type="url"
+                  value={publicBaseUrl}
+                  onChange={(e) => setPublicBaseUrl(e.target.value)}
+                  placeholder="https://ovochat.xyz/lovelo"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] bg-white text-sm font-mono focus:outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={handleTestSearch}
+                disabled={testingSearch || saving || !searchProvider}
+                className="btn-soft inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-semibold cursor-pointer disabled:opacity-50"
+              >
+                <Globe className="w-4 h-4 text-[var(--accent)]" />
+                {testingSearch ? '测试搜图中...' : '测试搜图引擎'}
+              </button>
               <button
                 type="button"
                 onClick={handleTest}
@@ -244,7 +367,7 @@ export function AiSettingsAdminPage() {
               </button>
               <button
                 type="submit"
-                disabled={saving || testing}
+                disabled={saving || testing || testingSearch}
                 className="btn-primary px-6 py-2.5 rounded-full text-sm font-semibold cursor-pointer disabled:opacity-60"
               >
                 {saving ? '保存中...' : '保存配置'}

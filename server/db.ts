@@ -199,6 +199,17 @@ export function createDatabase(dbPath: string): Db {
       value TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS ai_refine_sessions (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      free_retries_left INTEGER NOT NULL DEFAULT 1,
+      previous_summary TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ai_refine_user_exp ON ai_refine_sessions(user_id, expires_at);
   `);
 
   const cols = db.prepare('PRAGMA table_info(wardrobe_items)').all() as Array<{ name: string }>;

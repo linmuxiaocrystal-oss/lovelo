@@ -53,7 +53,7 @@ const MIME_TO_EXT: Record<string, string> = {
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
 
-function decodeHtmlEntities(input: string): string {
+export function decodeHtmlEntities(input: string): string {
   return input
     .replace(/&#039;|&#39;/g, "'")
     .replace(/&#x3d;/gi, '=')
@@ -66,7 +66,7 @@ function decodeHtmlEntities(input: string): string {
     .trim();
 }
 
-function stripTags(input: string): string {
+export function stripTags(input: string): string {
   return decodeHtmlEntities(input.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
 }
 
@@ -146,7 +146,7 @@ export function validateLolibraryItemUrl(raw: string): URL {
   return url;
 }
 
-function mapCategory(text: string): string {
+export function mapCategory(text: string): string {
   const t = text.toLowerCase();
   if (
     /ジャージセットアップ|セットアップ|\bsetup\b|set\s*up|salopette|サロペット|\bset\b|coat|コート|cape|ケープ|ポンチョ|jacket|ジャケット|アウター/.test(
@@ -186,7 +186,7 @@ function mapCategory(text: string): string {
   return 'OP';
 }
 
-function mapColor(text: string): string {
+export function mapColor(text: string): string {
   const t = text.toLowerCase();
   if (/pink|rose|berry|strawberry|ピンク|桃|ローズ|桜|いちご/.test(t)) return '樱花粉';
   if (/wine|bordeaux|crimson|burgundy|\bred\b|ボルドー|ワイン|赤|レッド/.test(t)) return '酒红';
@@ -203,7 +203,7 @@ function mapColor(text: string): string {
   return '';
 }
 
-function mapStyleTag(brand: string, text: string): string {
+export function mapStyleTag(brand: string, text: string): string {
   const combined = `${brand} ${text}`.toLowerCase();
   if (
     /地雷|jirai|subcul|ma\*rs|mars|ank rouge|jamie|reflem|dimmoire|galfy|kry|amilige|travas|civarize|ililil/.test(

@@ -239,6 +239,9 @@ export interface AiStatus {
   user_bows: number;
 }
 
+export type SearchEngineProvider = '' | 'serper' | 'serpapi' | 'searchapi';
+export type AiConfidence = 'high' | 'medium' | 'low';
+
 export interface AiSettingsAdmin {
   enabled: boolean;
   api_base_url: string;
@@ -246,6 +249,10 @@ export interface AiSettingsAdmin {
   has_api_key: boolean;
   model: string;
   bow_cost: number;
+  search_provider: SearchEngineProvider;
+  search_api_key_masked: string;
+  has_search_api_key: boolean;
+  public_base_url: string;
 }
 
 export interface AiIdentifyResult {
@@ -256,6 +263,8 @@ export interface AiIdentifyResult {
   style_tag: string;
   reference_price: number | null;
   images: string[];
+  confidence?: AiConfidence;
+  notes?: string;
 }
 
 export interface AiOfficialMatch {
@@ -266,8 +275,28 @@ export interface AiOfficialMatch {
   images: string[];
 }
 
+export interface AiIdentifyCandidate {
+  id: string;
+  name: string;
+  brand: string;
+  category: string;
+  color: string;
+  style_tag: string;
+  reference_price: number | null;
+  sourceLabel: string;
+  url: string;
+  image: string;
+  matchLevel: 'exact' | 'similar' | 'catalog';
+  matchScore: number;
+  catalogId?: number | null;
+}
+
 export interface AiIdentifyResponse {
   result: AiIdentifyResult;
+  candidates?: AiIdentifyCandidate[];
+  refineToken?: string;
+  freeRetriesLeft?: number;
+  searchEngineUsed?: string;
   officialMatch?: AiOfficialMatch | null;
   matchedCatalog: CatalogItem[];
   bows: number;
@@ -543,7 +572,13 @@ export const api = {
 
   getAiStatus: () => request<AiStatus>('/ai/status'),
 
-  identifyDressWithAi: (payload: { query?: string; imageUrl?: string }) =>
+  identifyDressWithAi: (payload: {
+    query?: string;
+    imageUrl?: string;
+    imageUrls?: string[];
+    refineToken?: string;
+    feedback?: string;
+  }) =>
     request<AiIdentifyResponse>('/ai/identify', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -558,6 +593,10 @@ export const api = {
     clear_api_key?: boolean;
     model?: string;
     bow_cost?: number;
+    search_provider?: SearchEngineProvider;
+    search_api_key?: string;
+    clear_search_api_key?: boolean;
+    public_base_url?: string;
   }) =>
     request<{ settings: AiSettingsAdmin }>('/admin/ai-settings', {
       method: 'PUT',
@@ -569,4 +608,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload || {}),
     }),
+
+  adminTestSearchSettings: (payload?: { search_provider?: SearchEngineProvider; search_api_key?: string }) =>
+    request<{ ok: boolean; latencyMs?: number; resultCount?: number; error?: string }>(
+      '/admin/ai-settings/test-search',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      },
+    ),
 };
