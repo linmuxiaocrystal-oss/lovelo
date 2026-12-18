@@ -33,6 +33,7 @@ import {
   COLOR_SWATCHES,
   LOLITA_BRANDS,
   STYLE_TAGS,
+  SUPPORTED_IMPORT_STORES,
 } from '../lib/constants';
 import { compressImageFile } from '../lib/imageCompress';
 import { useMobileCols } from '../lib/useMobileCols';
@@ -287,7 +288,7 @@ export function CatalogPage() {
               className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer"
             >
               <Link2 className="w-3.5 h-3.5" />
-              导入 Lolibrary 链接
+              导入官网 / 图鉴链接
             </button>
 
             <button
@@ -849,7 +850,7 @@ export function CatalogPage() {
           <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden">
             <div className="bg-[var(--surface-soft)]">
               <div className="px-6 py-4 flex items-center justify-between">
-                <h2 className="font-display text-xl font-bold">导入 Lolibrary 日牌图鉴链接</h2>
+                <h2 className="font-display text-xl font-bold">导入官网 / 图鉴链接</h2>
                 <button
                   type="button"
                   onClick={() => setShowLoliModal(false)}
@@ -862,26 +863,31 @@ export function CatalogPage() {
             </div>
 
             <form onSubmit={handleImportLolibraryBatch} className="p-6 space-y-4">
-              <div className="flex items-center justify-between gap-3">
+              <div className="space-y-2">
                 <p className="text-xs text-[var(--ink-muted)]">
-                  每行粘贴 1 条 lolibrary.org 链接（最多 10 条）
+                  每行粘贴 1 条官网或图鉴商品链接（最多 10 条）
                 </p>
-                <a
-                  href="https://lolibrary.org/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-soft inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0"
-                >
-                  去 Lolibrary 找款
-                  <ExternalLink className="w-3 h-3 text-[var(--accent)]" />
-                </a>
+                <div className="flex flex-wrap gap-1.5">
+                  {SUPPORTED_IMPORT_STORES.map((s) => (
+                    <a
+                      key={s.label}
+                      href={s.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-soft inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
+                    >
+                      {s.label}
+                      <ExternalLink className="w-3 h-3 text-[var(--accent)]" />
+                    </a>
+                  ))}
+                </div>
               </div>
 
               <textarea
                 rows={5}
                 value={loliUrlsText}
                 onChange={(e) => setLoliUrlsText(e.target.value)}
-                placeholder={'https://lolibrary.org/items/angelic-pretty-...\nhttps://lolibrary.org/items/btssb-...'}
+                placeholder={'https://lolibrary.org/items/angelic-pretty-...\nhttps://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/...\nhttps://ailand-store.jp/products/...'}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] text-xs font-mono"
               />
 

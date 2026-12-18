@@ -6,7 +6,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { createApp } from '../dist/server/app.js';
 import { createDatabase } from '../dist/server/db.js';
-import { parseLolibraryHtml, validateLolibraryItemUrl } from '../dist/server/lolibrary.js';
+import {
+  parseLilimparkHtml,
+  parseLolibraryHtml,
+  parseShopifyProductJson,
+  parseTokyoKawaiiLifeHtml,
+  validateLolibraryItemUrl,
+} from '../dist/server/lolibrary.js';
 import { seedIfEmpty } from '../dist/server/seed.js';
 
 function createCookieClient(baseUrl) {
@@ -809,4 +815,93 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.equal(demoAiRes.json.bowsCharged, 0);
   const demoAfter = await demo('/api/auth/me');
   assert.equal(demoAfter.json.user.bows, demoBefore.json.user.bows);
+
+  // 16. Official store URL validation & HTML/JSON parsers (Liz Lisa, Ank Rouge, DearMyLove, MA*RS)
+  assert.ok(validateLolibraryItemUrl('https://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/461-6370-0'));
+  assert.ok(validateLolibraryItemUrl('https://ailand-store.jp/products/ank-rouge-dress-01'));
+  assert.ok(validateLolibraryItemUrl('https://dreamvs.jp/collections/dearmylove/products/536344?variant=123'));
+  assert.ok(validateLolibraryItemUrl('https://lilimpark.jp/shopdetail/000000007288'));
+  assert.throws(() => validateLolibraryItemUrl('http://127.0.0.1/products/evil'));
+  assert.throws(() => validateLolibraryItemUrl('https://evil.example.com/products/foo'));
+  assert.throws(() => validateLolibraryItemUrl('https://www.tokyokawaiilife.jp/fs/lizlisaadmin/c/all-dresses'));
+
+  const tklHtml = `
+    <html><head>
+      <meta property="og:title" content="Salon de Fraise セットアップ" />
+      <meta property="og:image" content="https://lizlisaadmin.fs-storage.jp/fs2cabinet/461/461-6370-0/461-6370-0-m-01-pl.jpg" />
+    </head><body>
+      <div>24,200円</div>
+      <img src="https://lizlisaadmin.fs-storage.jp/fs2cabinet/461/461-6370-0/461-6370-0-m-01-ds.jpg" />
+      <img src="https://lizlisaadmin.fs-storage.jp/fs2cabinet/461/461-6370-0/461-6370-0-m-02-pl.jpg" />
+      <img src="https://evil.example.com/tracker.jpg" />
+    </body></html>
+  `;
+  const tklParsed = parseTokyoKawaiiLifeHtml(
+    tklHtml,
+    'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/461-6370-0',
+  );
+  assert.equal(tklParsed.brand, 'Liz Lisa');
+  assert.equal(tklParsed.name, 'Salon de Fraise セットアップ');
+  assert.equal(tklParsed.category, 'SET');
+  assert.equal(tklParsed.style_tag, '量产系');
+  assert.ok(tklParsed.notes.includes('24,200 JPY'));
+  assert.ok(tklParsed.imageUrls.every((u) => u.startsWith('https://lizlisaadmin.fs-storage.jp/')));
+  assert.equal(tklParsed.imageUrls.length, 3);
+
+  const ankParsed = parseShopifyProductJson(
+    {
+      product: {
+        title: '【予約商品】Ank Rouge ピンクツイードジャンスカ',
+        vendor: 'Ailand（アイランド）',
+        product_type: 'ジャンパースカート',
+        variants: [{ price: '13200', title: 'ピンク' }],
+        images: [
+          { src: 'https://cdn.shopify.com/s/files/1/1006/6096/9836/files/ank1.jpg' },
+          { src: 'https://evil.example.com/bad.jpg' },
+        ],
+      },
+    },
+    'https://ailand-store.jp/products/ank-rouge-tweed-jsk',
+    'ailand',
+  );
+  assert.equal(ankParsed.brand, 'Ank Rouge');
+  assert.equal(ankParsed.name, 'Ank Rouge ピンクツイードジャンスカ');
+  assert.equal(ankParsed.category, 'JSK');
+  assert.equal(ankParsed.color, '樱花粉');
+  assert.equal(ankParsed.style_tag, '地雷系');
+  assert.deepEqual(ankParsed.imageUrls, ['https://cdn.shopify.com/s/files/1/1006/6096/9836/files/ank1.jpg']);
+
+  const dmlParsed = parseShopifyProductJson(
+    {
+      product: {
+        title: '【感謝祭クーポン対象】【公式サイト限定】セーラーレースアップフリルビジューセットアップ',
+        vendor: 'DearMyLove',
+        product_type: 'ワンピース',
+        variants: [{ price: '12340', title: 'ブラック' }],
+        images: [{ src: 'https://cdn.shopify.com/s/files/1/0568/5025/1938/files/536344-01.jpg' }],
+      },
+    },
+    'https://dreamvs.jp/products/536344',
+    'dreamvs',
+  );
+  assert.equal(dmlParsed.brand, 'DearMyLove');
+  assert.equal(dmlParsed.category, 'SET');
+  assert.equal(dmlParsed.color, '纯黑');
+  assert.equal(dmlParsed.style_tag, '量产系');
+
+  const marsHtml = `
+    <html><head>
+      <meta property="og:title" content="【MA*RS】ハートバックルリボンワンピース - BLK size-F-Ma*rs WebStore by LiLimPark" />
+      <meta property="og:image" content="https://makeshop-multi-images.akamaized.net/lilimpark/itemimages/0001.jpg" />
+    </head><body>
+      <div>9,790円</div>
+      <img src="https://gigaplus.makeshop.jp/lilimpark/banner.jpg" />
+    </body></html>
+  `;
+  const marsParsed = parseLilimparkHtml(marsHtml, 'https://lilimpark.jp/shopdetail/000000007288');
+  assert.equal(marsParsed.brand, 'MA*RS');
+  assert.equal(marsParsed.name, 'ハートバックルリボンワンピース - BLK');
+  assert.equal(marsParsed.category, 'OP');
+  assert.equal(marsParsed.style_tag, '地雷系');
+  assert.deepEqual(marsParsed.imageUrls, ['https://makeshop-multi-images.akamaized.net/lilimpark/itemimages/0001.jpg']);
 });

@@ -2,8 +2,31 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ALLOWED_PAGE_HOSTS = new Set(['lolibrary.org', 'www.lolibrary.org']);
-const ALLOWED_IMAGE_HOSTS = new Set(['cdn.lolibrary.org', 'lolibrary.nyc3.digitaloceanspaces.com']);
+export type ImportSourceKind = 'lolibrary' | 'tokyokawaiilife' | 'ailand' | 'dreamvs' | 'lilimpark';
+
+const ALLOWED_PAGE_HOSTS = new Set([
+  'lolibrary.org',
+  'www.lolibrary.org',
+  'tokyokawaiilife.jp',
+  'www.tokyokawaiilife.jp',
+  'ailand-store.jp',
+  'www.ailand-store.jp',
+  'dreamvs.jp',
+  'www.dreamvs.jp',
+  'lilimpark.jp',
+  'www.lilimpark.jp',
+]);
+
+const ALLOWED_IMAGE_HOSTS = new Set([
+  'cdn.lolibrary.org',
+  'lolibrary.nyc3.digitaloceanspaces.com',
+  'lizlisaadmin.fs-storage.jp',
+  'tokyokawaiilife.jp',
+  'www.tokyokawaiilife.jp',
+  'cdn.shopify.com',
+  'makeshop-multi-images.akamaized.net',
+]);
+
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',
@@ -11,7 +34,8 @@ const MIME_TO_EXT: Record<string, string> = {
   'image/webp': '.webp',
 };
 
-const USER_AGENT = 'Mozilla/5.0 (compatible; LOVELO-PersonalCloset/1.0)';
+const USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
 
 function decodeHtmlEntities(input: string): string {
   return input
@@ -22,6 +46,7 @@ function decodeHtmlEntities(input: string): string {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&nbsp;/g, ' ')
+    .replace(/&yen;/gi, '¥')
     .trim();
 }
 
@@ -29,55 +54,117 @@ function stripTags(input: string): string {
   return decodeHtmlEntities(input.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
 }
 
+function extractMetaTag(html: string, attrName: string, attrValue: string): string {
+  const re1 = new RegExp(
+    `<meta[^>]+${attrName}=["']${attrValue}["'][^>]+content=["']([^"']+)["']`,
+    'i',
+  );
+  const re2 = new RegExp(
+    `<meta[^>]+content=["']([^"']+)["'][^>]+${attrName}=["']${attrValue}["']`,
+    'i',
+  );
+  const m = html.match(re1) || html.match(re2);
+  return m?.[1] ? decodeHtmlEntities(m[1]) : '';
+}
+
+export function detectImportSource(url: URL): ImportSourceKind {
+  const host = url.hostname.toLowerCase();
+  if (host === 'lolibrary.org' || host === 'www.lolibrary.org') return 'lolibrary';
+  if (host === 'tokyokawaiilife.jp' || host === 'www.tokyokawaiilife.jp') return 'tokyokawaiilife';
+  if (host === 'ailand-store.jp' || host === 'www.ailand-store.jp') return 'ailand';
+  if (host === 'dreamvs.jp' || host === 'www.dreamvs.jp') return 'dreamvs';
+  if (host === 'lilimpark.jp' || host === 'www.lilimpark.jp') return 'lilimpark';
+  throw new Error('暂不支持该网站链接，目前支持 Lolibrary、Liz Lisa / Ailand / DearMyLove / MA*RS 官网');
+}
+
 export function validateLolibraryItemUrl(raw: string): URL {
   let url: URL;
   try {
     url = new URL(raw.trim());
   } catch {
-    throw new Error('链接格式不正确，请粘贴完整的 https://lolibrary.org/items/... 网址');
+    throw new Error('链接格式不正确，请粘贴完整的 https:// 商品或图鉴详情网址');
   }
   if (url.protocol !== 'https:' || !ALLOWED_PAGE_HOSTS.has(url.hostname.toLowerCase())) {
-    throw new Error('仅支持导入 lolibrary.org 单品详情链接');
+    throw new Error(
+      '仅支持 Lolibrary、Liz Lisa (tokyokawaiilife.jp)、Ank Rouge (ailand-store.jp)、DearMyLove (dreamvs.jp)、MA*RS (lilimpark.jp) 商品链接',
+    );
   }
-  if (!/^\/items\/[A-Za-z0-9_-]+(?:\/)?$/.test(url.pathname)) {
-    throw new Error('请粘贴具体的 lolibrary.org/items/... 单品页面链接');
+
+  const kind = detectImportSource(url);
+  if (kind === 'lolibrary') {
+    if (!/^\/items\/[A-Za-z0-9_-]+(?:\/)?$/.test(url.pathname)) {
+      throw new Error('请粘贴具体的 lolibrary.org/items/... 单品页面链接');
+    }
+  } else if (kind === 'tokyokawaiilife') {
+    const okFutureShop = /^\/fs\/lizlisaadmin\/(?!c\/|Member|Cart|Login|MyPage|Coupon|WishList|Password|Postage|Privacy)[^?#]+/i.test(
+      url.pathname,
+    );
+    const okGoods = /\/goods_[^?#]+\.html$/i.test(url.pathname);
+    if (!okFutureShop && !okGoods) {
+      throw new Error('请粘贴具体的 Tokyo Kawaii Life（Liz Lisa）商品详情页链接');
+    }
+  } else if (kind === 'ailand' || kind === 'dreamvs') {
+    if (!/\/products\/[^/?#]+/i.test(url.pathname)) {
+      throw new Error('请粘贴具体的 /products/... 商品详情页链接');
+    }
+  } else if (kind === 'lilimpark') {
+    if (!/^\/shopdetail\/[0-9A-Za-z_-]+/i.test(url.pathname)) {
+      throw new Error('请粘贴具体的 lilimpark.jp/shopdetail/... 商品详情页链接');
+    }
   }
+
   return url;
 }
 
 function mapCategory(text: string): string {
   const t = text.toLowerCase();
-  if (/\bjsk\b|jumper\s*skirt|jumperskirt/.test(t)) return 'JSK';
-  if (/\bop\b|one\s*piece|onepiece/.test(t)) return 'OP';
-  if (/\bskirt\b|\bsk\b|overskirt/.test(t)) return 'SK';
-  if (/\bblouse\b|cutsew|cardigan|bolero|knitwear/.test(t)) return 'BLOUSE';
-  if (/headwear|headdress|bonnet|hat|hair|headband|\bkc\b|beret|clip|comb|toque/.test(t)) return 'KC';
-  if (/petticoat|bloomers|pannier/.test(t)) return 'PETTICOAT';
-  if (/shoes|boots|socks|otk|tights|mary\s*jane/.test(t)) return 'SHOES';
-  if (/salopette|\bset\b|coat|cape|jacket/.test(t)) return 'SET';
-  if (/\bbag\b|pouch|parasol|umbrella|jewelry|necklace|ring|brooch|choker|wristcuff/.test(t)) {
+  if (/セットアップ|\bsetup\b|set\s*up|salopette|サロペット|\bset\b|coat|コート|cape|ケープ|ポンチョ|jacket|ジャケット/.test(t)) {
+    return 'SET';
+  }
+  if (/\bjsk\b|jumper\s*skirt|jumperskirt|ジャンパースカート|ジャンスカ/.test(t)) return 'JSK';
+  if (/\bop\b|one\s*piece|onepiece|ワンピース|ドレス/.test(t)) return 'OP';
+  if (/\bskirt\b|\bsk\b|overskirt|スカート|スカパン|キュロット/.test(t)) return 'SK';
+  if (/\bblouse\b|cutsew|cardigan|bolero|knitwear|ブラウス|シャツ|ニット|カーディガン|ボレロ|トップス|カットソー|パーカー|プルオーバー/.test(t)) {
+    return 'BLOUSE';
+  }
+  if (/headwear|headdress|bonnet|hat|hair|headband|\bkc\b|beret|clip|comb|toque|ヘッドドレス|カチューシャ|ボンネット|ベレー|ハット|リボンクリップ|ヘア/.test(t)) {
+    return 'KC';
+  }
+  if (/petticoat|bloomers|pannier|パニエ|ペチコート|ドロワーズ/.test(t)) return 'PETTICOAT';
+  if (/shoes|boots|socks|otk|tights|mary\s*jane|シューズ|パンプス|ブーツ|ローファー|ソックス|靴下/.test(t)) {
+    return 'SHOES';
+  }
+  if (/\bbag\b|pouch|parasol|umbrella|jewelry|necklace|ring|brooch|choker|wristcuff|バッグ|リュック|ポシェット|痛バ|パラソル|傘|ネックレス|チョーカー|リング/.test(t)) {
     return 'ACCESSORY';
   }
-  return 'JSK';
+  return 'OP';
 }
 
 function mapColor(text: string): string {
   const t = text.toLowerCase();
-  if (/pink|rose|berry|strawberry/.test(t)) return '樱花粉';
-  if (/wine|bordeaux|crimson|burgundy|\bred\b/.test(t)) return '酒红';
-  if (/ivory|white|cream|off-white|milk/.test(t)) return '奶白';
-  if (/mint|pistachio|sage|green/.test(t)) return '薄荷绿';
-  if (/sax|sky|blue|navy/.test(t)) return '晴空蓝';
-  if (/lavender|purple|lilac|violet/.test(t)) return '香芋紫';
-  if (/yellow|lemon|gold/.test(t)) return '鹅黄';
-  if (/brown|beige|camel|chocolate|mocha|cocoa/.test(t)) return '奶茶棕';
-  if (/black|noir/.test(t)) return '纯黑';
-  if (/kinari|generated/.test(t)) return '生成色';
+  if (/pink|rose|berry|strawberry|ピンク|桃|ローズ|桜|いちご/.test(t)) return '樱花粉';
+  if (/wine|bordeaux|crimson|burgundy|\bred\b|ボルドー|ワイン|赤|レッド/.test(t)) return '酒红';
+  if (/ivory|white|cream|off-white|milk|ホワイト|白|アイボリー|クリーム/.test(t)) return '奶白';
+  if (/mint|pistachio|sage|green|ミント|グリーン|緑/.test(t)) return '薄荷绿';
+  if (/sax|sky|blue|navy|サックス|ブルー|青|ネイビー|紺/.test(t)) return '晴空蓝';
+  if (/lavender|purple|lilac|violet|ラベンダー|パープル|紫/.test(t)) return '香芋紫';
+  if (/yellow|lemon|gold|イエロー|黄|レモン/.test(t)) return '鹅黄';
+  if (/brown|beige|camel|chocolate|mocha|cocoa|ブラウン|ベージュ|茶|キャメル|チョコ|モカ/.test(t)) {
+    return '奶茶棕';
+  }
+  if (/black|noir|クロ|ブラック|黒/.test(t)) return '纯黑';
+  if (/kinari|generated|生成り/.test(t)) return '生成色';
   return '';
 }
 
 function mapStyleTag(brand: string, text: string): string {
   const combined = `${brand} ${text}`.toLowerCase();
+  if (/地雷|jirai|subcul|ma\*rs|mars|ank rouge|jamie/.test(combined)) {
+    return '地雷系';
+  }
+  if (/量産|量产|ryousan|liz lisa|rojita|dearmylove|evelyn|secret honey|honey cinnamon/.test(combined)) {
+    return '量产系';
+  }
   if (/gothic|moi-même-moitié|moi-meme-moitie|atelier boz|alice and the pirates/.test(combined)) {
     return '哥特';
   }
@@ -85,6 +172,40 @@ function mapStyleTag(brand: string, text: string): string {
     return '古典';
   }
   return '甜系';
+}
+
+export function decodeHtmlBuffer(buf: ArrayBuffer, contentType = ''): string {
+  const utf8Preview = new TextDecoder('utf-8', { fatal: false }).decode(buf.slice(0, 2048));
+  const hint = `${contentType} ${utf8Preview}`.toLowerCase();
+  if (/shift_jis|shift-jis|sjis|x-sjis|windows-31j/.test(hint)) {
+    return new TextDecoder('shift_jis', { fatal: false }).decode(buf);
+  }
+  if (/euc-jp|euc_jp/.test(hint)) {
+    return new TextDecoder('euc-jp', { fatal: false }).decode(buf);
+  }
+  return new TextDecoder('utf-8', { fatal: false }).decode(buf);
+}
+
+function filterAllowedImages(candidates: string[], limit = 6): string[] {
+  const imageUrls: string[] = [];
+  const seen = new Set<string>();
+  for (const rawImg of candidates) {
+    try {
+      const normalized = rawImg.startsWith('//') ? `https:${rawImg}` : rawImg;
+      const u = new URL(normalized);
+      if (u.protocol !== 'https:' || !ALLOWED_IMAGE_HOSTS.has(u.hostname.toLowerCase())) continue;
+      if (/\/assets\/|favicon|logo|default\.png/i.test(u.pathname)) continue;
+      const clean = `${u.origin}${u.pathname}`;
+      if (!seen.has(clean)) {
+        seen.add(clean);
+        imageUrls.push(normalized);
+        if (imageUrls.length >= limit) break;
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+  }
+  return imageUrls;
 }
 
 export interface ParsedLolibraryItem {
@@ -101,9 +222,7 @@ export interface ParsedLolibraryItem {
 }
 
 export function parseLolibraryHtml(html: string, sourceUrl: string): ParsedLolibraryItem {
-  const ogTitleMatch = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
-    || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
-  const ogTitle = ogTitleMatch ? decodeHtmlEntities(ogTitleMatch[1]) : '';
+  const ogTitle = extractMetaTag(html, 'property', 'og:title');
 
   const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
   const h1Text = h1Match ? stripTags(h1Match[1]) : '';
@@ -133,13 +252,11 @@ export function parseLolibraryHtml(html: string, sourceUrl: string): ParsedLolib
   const jpyMatch = plainText.match(/Originally listed for\s+([^\n|]*?\d[\d,]*(?:\.\d+)?\s*(?:JPY|円|USD)?)/i);
   const origPriceStr = jpyMatch ? jpyMatch[1].trim() : '';
 
-  // Category detection: prioritize explicit Category links or text near Category, fallback to title
   const catLinkMatches = [...html.matchAll(/href=["']https?:\/\/[^"']*lolibrary\.org\/(?:categories|items\?categories)[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi)]
     .map((m) => stripTags(m[1]))
     .join(' ');
   const category = mapCategory(`${catLinkMatches} ${name}`);
 
-  // Color detection: check color links or title
   const colorLinkMatches = [...html.matchAll(/href=["']https?:\/\/[^"']*colors[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi)]
     .map((m) => stripTags(m[1]))
     .join(' ');
@@ -147,33 +264,15 @@ export function parseLolibraryHtml(html: string, sourceUrl: string): ParsedLolib
 
   const style_tag = mapStyleTag(brand, `${catLinkMatches} ${name}`);
 
-  // Official images
   const imageCandidates: string[] = [];
-  const ogImgMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
-    || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-  if (ogImgMatch?.[1]) imageCandidates.push(decodeHtmlEntities(ogImgMatch[1]));
+  const ogImg = extractMetaTag(html, 'property', 'og:image');
+  if (ogImg) imageCandidates.push(ogImg);
 
   for (const m of html.matchAll(/https:\/\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s"'<>]*)?/gi)) {
     imageCandidates.push(decodeHtmlEntities(m[0]));
   }
 
-  const imageUrls: string[] = [];
-  const seen = new Set<string>();
-  for (const rawImg of imageCandidates) {
-    try {
-      const u = new URL(rawImg);
-      if (u.protocol !== 'https:' || !ALLOWED_IMAGE_HOSTS.has(u.hostname.toLowerCase())) continue;
-      if (/\/assets\/|favicon|logo|default\.png/i.test(u.pathname)) continue;
-      const clean = `${u.origin}${u.pathname}`;
-      if (!seen.has(clean)) {
-        seen.add(clean);
-        imageUrls.push(rawImg);
-        if (imageUrls.length >= 6) break;
-      }
-    } catch {
-      // Ignore malformed URLs
-    }
-  }
+  const imageUrls = filterAllowedImages(imageCandidates, 6);
 
   const noteParts: string[] = [];
   if (origPriceStr) noteParts.push(`发售价 ${origPriceStr}`);
@@ -193,13 +292,209 @@ export function parseLolibraryHtml(html: string, sourceUrl: string): ParsedLolib
   };
 }
 
+export function parseTokyoKawaiiLifeHtml(html: string, sourceUrl: string): ParsedLolibraryItem {
+  const ogTitle = extractMetaTag(html, 'property', 'og:title');
+  const titleTag = stripTags(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
+  let name = ogTitle || titleTag.split('｜')[0]?.trim() || '';
+  name = name.replace(/\s*｜.*$/, '').trim();
+  if (!name) {
+    throw new Error('未能从 Liz Lisa 官网页面识别到商品名称');
+  }
+
+  const brand = 'Liz Lisa';
+  const category = mapCategory(name);
+  const color = mapColor(name);
+  const style_tag = '量产系';
+
+  const skuMatch = sourceUrl.match(/\/(\d{3}-\d{4}-\d+)/);
+  const skuPrefix = skuMatch?.[1] || '';
+
+  const rawImgs: string[] = [];
+  const ogImg = extractMetaTag(html, 'property', 'og:image');
+  if (ogImg) rawImgs.push(ogImg);
+
+  for (const m of html.matchAll(/https:\/\/lizlisaadmin\.fs-storage\.jp\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp)/gi)) {
+    const imgUrl = decodeHtmlEntities(m[0]);
+    if (!skuPrefix || imgUrl.includes(skuPrefix)) {
+      rawImgs.push(imgUrl);
+    }
+  }
+
+  const rankedImgs = [...rawImgs].sort((a, b) => {
+    const score = (u: string) => {
+      if (u === ogImg) return 4;
+      if (/-(?:pl|dl|ll)\./i.test(u)) return 3;
+      if (/-(?:ds|ls)\./i.test(u)) return 1;
+      return 2;
+    };
+    return score(b) - score(a);
+  });
+
+  const imageUrls = filterAllowedImages(rankedImgs, 6);
+
+  const plainText = stripTags(
+    html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' '),
+  );
+  const priceCandidates = [...plainText.matchAll(/([\d,]{4,})\s*円/g)].map((m) => m[1]);
+  const jpyStr = priceCandidates[0] ? `${priceCandidates[0]} JPY` : '';
+
+  const noteParts: string[] = [];
+  if (jpyStr) noteParts.push(`发售价 ¥${jpyStr}`);
+  noteParts.push(`Tokyo Kawaii Life: ${sourceUrl}`);
+
+  return {
+    name: name.slice(0, 80),
+    brand,
+    category,
+    color,
+    style_tag,
+    release_year: String(new Date().getFullYear()),
+    reference_price: null,
+    imageUrls,
+    notes: noteParts.join(' · ').slice(0, 500),
+    sourceUrl,
+  };
+}
+
+function cleanStoreProductTitle(raw: string): string {
+  return raw
+    .replace(/^(?:\s*【[^】]+】\s*)+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function parseShopifyProductJson(
+  payload: unknown,
+  sourceUrl: string,
+  sourceKind: 'ailand' | 'dreamvs',
+): ParsedLolibraryItem {
+  const product = (payload as {
+    product?: {
+      title?: string;
+      vendor?: string;
+      product_type?: string;
+      tags?: string | string[];
+      variants?: Array<{ price?: string | number; title?: string }>;
+      images?: Array<{ src?: string }>;
+    };
+  })?.product;
+
+  if (!product?.title) {
+    throw new Error('未能从官方商城页面读取到商品信息');
+  }
+
+  const rawTitle = decodeHtmlEntities(product.title);
+  const cleanTitle = cleanStoreProductTitle(rawTitle) || rawTitle;
+
+  const tagsStr = Array.isArray(product.tags)
+    ? product.tags.join(' ')
+    : typeof product.tags === 'string'
+      ? product.tags
+      : '';
+  const combinedText = `${rawTitle} ${product.product_type || ''} ${tagsStr}`;
+
+  let brand = '';
+  if (sourceKind === 'dreamvs') {
+    brand = /DearMyLove/i.test(product.vendor || '') || /DearMyLove/i.test(sourceUrl)
+      ? 'DearMyLove'
+      : product.vendor?.trim() || 'DearMyLove';
+  } else {
+    if (/Jamie\s*エーエヌケー|jamieank/i.test(combinedText)) brand = 'Jamie エーエヌケー';
+    else if (/Ank\s*Rouge/i.test(combinedText)) brand = 'Ank Rouge';
+    else if (/ROJITA/i.test(combinedText)) brand = 'ROJITA';
+    else if (/EATME/i.test(combinedText)) brand = 'EATME';
+    else if (product.vendor && !/^Ailand/i.test(product.vendor)) brand = product.vendor.trim();
+    else brand = 'Ank Rouge';
+  }
+
+  const category = mapCategory(`${product.product_type || ''} ${cleanTitle}`);
+  const color = mapColor(`${cleanTitle} ${product.variants?.[0]?.title || ''}`);
+  const style_tag = mapStyleTag(brand, combinedText);
+
+  const rawImages = Array.isArray(product.images)
+    ? product.images.map((i) => i?.src || '').filter(Boolean)
+    : [];
+  const imageUrls = filterAllowedImages(rawImages, 6);
+
+  const rawPrice = product.variants?.[0]?.price;
+  const priceNum = rawPrice !== undefined ? Number(String(rawPrice).replace(/,/g, '')) : NaN;
+  const noteParts: string[] = [];
+  if (Number.isFinite(priceNum) && priceNum > 0) {
+    noteParts.push(`发售价 ¥${Math.round(priceNum)} JPY`);
+  }
+  noteParts.push(`${sourceKind === 'dreamvs' ? 'DearMyLove' : 'Ailand'}: ${sourceUrl}`);
+
+  return {
+    name: cleanTitle.slice(0, 80),
+    brand,
+    category,
+    color,
+    style_tag,
+    release_year: String(new Date().getFullYear()),
+    reference_price: null,
+    imageUrls,
+    notes: noteParts.join(' · ').slice(0, 500),
+    sourceUrl,
+  };
+}
+
+export function parseLilimparkHtml(html: string, sourceUrl: string): ParsedLolibraryItem {
+  const ogTitle = extractMetaTag(html, 'property', 'og:title');
+  const titleTag = stripTags(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
+  const rawTitle = ogTitle || titleTag;
+  if (!rawTitle) {
+    throw new Error('未能从 MA*RS / LiLimPark 页面识别到商品名称');
+  }
+
+  const brand = /Princess\s*Melody|プリメロ/i.test(rawTitle) ? 'Princess Melody' : 'MA*RS';
+  let name = rawTitle
+    .replace(/-Ma\*rs\s+WebStore\s+by\s+LiLimPark.*$/i, '')
+    .replace(/\s+size-[^\s-]+$/i, '')
+    .trim();
+  name = cleanStoreProductTitle(name) || rawTitle;
+
+  const category = mapCategory(name);
+  const color = mapColor(rawTitle);
+  const style_tag = '地雷系';
+
+  const rawImgs: string[] = [];
+  const ogImg = extractMetaTag(html, 'property', 'og:image');
+  if (ogImg) rawImgs.push(ogImg);
+  for (const m of html.matchAll(/https:\/\/makeshop-multi-images\.akamaized\.net\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp)/gi)) {
+    rawImgs.push(decodeHtmlEntities(m[0]));
+  }
+  const imageUrls = filterAllowedImages(rawImgs, 6);
+
+  const plainText = stripTags(
+    html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' '),
+  );
+  const priceMatch = plainText.match(/([\d,]{3,})\s*円/);
+  const noteParts: string[] = [];
+  if (priceMatch?.[1]) noteParts.push(`发售价 ¥${priceMatch[1]} JPY`);
+  noteParts.push(`LiLimPark: ${sourceUrl}`);
+
+  return {
+    name: name.slice(0, 80),
+    brand,
+    category,
+    color,
+    style_tag,
+    release_year: String(new Date().getFullYear()),
+    reference_price: null,
+    imageUrls,
+    notes: noteParts.join(' · ').slice(0, 500),
+    sourceUrl,
+  };
+}
+
 export async function mirrorLolibraryImages(imageUrls: string[], uploadsDir: string): Promise<string[]> {
   fs.mkdirSync(uploadsDir, { recursive: true });
   const localUrls: string[] = [];
 
   for (const rawUrl of imageUrls.slice(0, 6)) {
     try {
-      const u = new URL(rawUrl);
+      const normalized = rawUrl.startsWith('//') ? `https:${rawUrl}` : rawUrl;
+      const u = new URL(normalized);
       if (u.protocol !== 'https:' || !ALLOWED_IMAGE_HOSTS.has(u.hostname.toLowerCase())) continue;
       const res = await fetch(u.toString(), {
         headers: { 'User-Agent': USER_AGENT },
@@ -224,18 +519,50 @@ export async function mirrorLolibraryImages(imageUrls: string[], uploadsDir: str
 
 export async function fetchAndImportLolibraryUrl(rawUrl: string, uploadsDir: string) {
   const validUrl = validateLolibraryItemUrl(rawUrl);
-  const res = await fetch(validUrl.toString(), {
-    headers: {
-      'User-Agent': USER_AGENT,
-      Accept: 'text/html,application/xhtml+xml',
-    },
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!res.ok) {
-    throw new Error(`Lolibrary 页面访问失败（HTTP ${res.status}）`);
+  const kind = detectImportSource(validUrl);
+  let parsed: ParsedLolibraryItem;
+
+  if (kind === 'ailand' || kind === 'dreamvs') {
+    const prodMatch = validUrl.pathname.match(/\/products\/([^/?#]+)/i);
+    if (!prodMatch?.[1]) {
+      throw new Error('未能从链接中解析出商品标识');
+    }
+    const jsonUrl = `${validUrl.origin}/products/${prodMatch[1]}.json`;
+    const res = await fetch(jsonUrl, {
+      headers: {
+        'User-Agent': USER_AGENT,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!res.ok) {
+      throw new Error(`官方商城商品读取失败（HTTP ${res.status}）`);
+    }
+    const json = await res.json();
+    parsed = parseShopifyProductJson(json, validUrl.toString(), kind);
+  } else {
+    const res = await fetch(validUrl.toString(), {
+      headers: {
+        'User-Agent': USER_AGENT,
+        Accept: 'text/html,application/xhtml+xml',
+        'Accept-Language': 'ja,zh-CN;q=0.9,en;q=0.8',
+      },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!res.ok) {
+      throw new Error(`页面访问失败（HTTP ${res.status}）`);
+    }
+    const buf = await res.arrayBuffer();
+    const html = decodeHtmlBuffer(buf, res.headers.get('content-type') || '');
+    if (kind === 'tokyokawaiilife') {
+      parsed = parseTokyoKawaiiLifeHtml(html, validUrl.toString());
+    } else if (kind === 'lilimpark') {
+      parsed = parseLilimparkHtml(html, validUrl.toString());
+    } else {
+      parsed = parseLolibraryHtml(html, validUrl.toString());
+    }
   }
-  const html = await res.text();
-  const parsed = parseLolibraryHtml(html, validUrl.toString());
+
   const localImages = await mirrorLolibraryImages(parsed.imageUrls, uploadsDir);
 
   return {

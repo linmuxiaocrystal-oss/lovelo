@@ -27,6 +27,7 @@ import {
   PURCHASE_CHANNELS,
   STATUS_OPTIONS,
   STYLE_TAGS,
+  SUPPORTED_IMPORT_STORES,
 } from '../lib/constants';
 import { compressImageFile } from '../lib/imageCompress';
 
@@ -450,31 +451,34 @@ export function ItemFormModal({
             </div>
           )}
 
-          {/* Mode: Lolibrary URL Importer */}
+          {/* Mode: Official Store / Lolibrary URL Importer */}
           {!isEdit && entryMode === 'link' && (
             <form onSubmit={handleImportLolibrary} className="space-y-4 py-2">
               <div className="p-4 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <Link2 className="w-4 h-4 text-[var(--accent)]" />
-                    <span>Lolibrary 链接</span>
-                  </div>
-                  <a
-                    href="https://lolibrary.org/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-soft inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold shrink-0"
-                  >
-                    去 Lolibrary 找款
-                    <ExternalLink className="w-3 h-3 text-[var(--accent)]" />
-                  </a>
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <Link2 className="w-4 h-4 text-[var(--accent)]" />
+                  <span>官网 / 图鉴链接</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {SUPPORTED_IMPORT_STORES.map((s) => (
+                    <a
+                      key={s.label}
+                      href={s.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-soft inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold"
+                    >
+                      {s.label}
+                      <ExternalLink className="w-3 h-3 text-[var(--accent)]" />
+                    </a>
+                  ))}
                 </div>
                 <input
                   type="url"
                   required
                   value={loliUrl}
                   onChange={(e) => setLoliUrl(e.target.value)}
-                  placeholder="粘贴 lolibrary.org 单品链接"
+                  placeholder="粘贴 Lolibrary / Liz Lisa / Ank Rouge / DearMyLove / MA*RS 商品链接"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] bg-white text-sm focus:outline-none focus:border-[var(--accent)]"
                 />
               </div>

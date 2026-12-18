@@ -142,3 +142,11 @@ export const LOLITA_BRANDS = [
   '星星糖果罐',
   '云端茶话会',
 ];
+
+export const SUPPORTED_IMPORT_STORES = [
+  { label: 'Lolibrary', href: 'https://lolibrary.org/' },
+  { label: 'Liz Lisa', href: 'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/c/all-dresses' },
+  { label: 'Ank Rouge', href: 'https://ailand-store.jp/' },
+  { label: 'DearMyLove', href: 'https://dreamvs.jp/collections/dearmylove' },
+  { label: 'MA*RS', href: 'https://lilimpark.jp/' },
+] as const;

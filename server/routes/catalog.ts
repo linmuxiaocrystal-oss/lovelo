@@ -187,7 +187,7 @@ function parseCsvRows(csvText: string): string[][] {
 }
 
 const lolibraryImportSchema = z.object({
-  urls: z.array(z.string().trim().min(1)).min(1, '请至少粘贴 1 条 Lolibrary 链接').max(10, '单次最多支持导入 10 条链接'),
+  urls: z.array(z.string().trim().min(1)).min(1, '请至少粘贴 1 条支持的官网或图鉴链接').max(10, '单次最多支持导入 10 条链接'),
   saveToCatalog: z.boolean().optional().default(true),
 });
 
