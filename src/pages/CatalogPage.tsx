@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AutocompleteInput } from '../components/AutocompleteInput';
 import { CornerFlourishes } from '../components/DollhouseDecor';
+import { ImageLightbox } from '../components/ImageLightbox';
 import { ItemFormModal } from '../components/ItemFormModal';
 import { LaceDivider } from '../components/LaceDivider';
 import { Layout } from '../components/Layout';
@@ -74,6 +75,7 @@ export function CatalogPage() {
   const [catNotes, setCatNotes] = useState('');
   const [uploading, setUploading] = useState(false);
   const [savingCat, setSavingCat] = useState(false);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
   // Admin: CSV import modal
   const [showCsvModal, setShowCsvModal] = useState(false);
@@ -628,11 +630,19 @@ export function CatalogPage() {
                 <label className="block text-sm font-semibold mb-1.5">官图 / 参考图片</label>
                 <div className="flex flex-wrap gap-2.5">
                   {catImages.map((url, idx) => (
-                    <div key={idx} className="relative w-18 h-18 rounded-xl overflow-hidden border border-[var(--border-lace)]">
+                    <div
+                      key={idx}
+                      onClick={() => setLightbox({ images: catImages, index: idx })}
+                      title="点击放大查看"
+                      className="relative w-18 h-18 rounded-xl overflow-hidden border border-[var(--border-lace)] cursor-zoom-in"
+                    >
                       <img src={assetUrl(url)} alt="" className="w-full h-full object-cover" />
                       <button
                         type="button"
-                        onClick={() => setCatImages((prev) => prev.filter((_, i) => i !== idx))}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCatImages((prev) => prev.filter((_, i) => i !== idx));
+                        }}
                         className="absolute top-1 right-1 w-5 h-5 rounded-full bg-white/90 text-[#B83B5E] flex items-center justify-center cursor-pointer"
                       >
                         <X className="w-3 h-3" />
@@ -910,6 +920,14 @@ export function CatalogPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </Layout>
   );

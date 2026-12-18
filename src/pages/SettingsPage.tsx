@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ImagePlus, Trash2 } from 'lucide-react';
 import { AvatarCropModal } from '../components/AvatarCropModal';
 import { CornerFlourishes } from '../components/DollhouseDecor';
+import { ImageLightbox } from '../components/ImageLightbox';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -24,6 +25,7 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [previewAvatar, setPreviewAvatar] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -131,11 +133,18 @@ export function SettingsPage() {
 
           <div className="flex items-center gap-4">
             {avatarUrl ? (
-              <img
-                src={assetUrl(avatarUrl)}
-                alt={nickname}
-                className="w-16 h-16 rounded-2xl object-cover border border-[var(--border-lace)]"
-              />
+              <button
+                type="button"
+                onClick={() => setPreviewAvatar(true)}
+                title="点击放大查看"
+                className="rounded-2xl overflow-hidden cursor-zoom-in shrink-0"
+              >
+                <img
+                  src={assetUrl(avatarUrl)}
+                  alt={nickname}
+                  className="w-16 h-16 rounded-2xl object-cover border border-[var(--border-lace)]"
+                />
+              </button>
             ) : (
               <div className="w-16 h-16 rounded-2xl bg-[var(--surface-blush)] text-[var(--accent-hover)] font-display text-3xl font-bold flex items-center justify-center">
                 {nickname.slice(0, 1) || 'L'}
@@ -248,6 +257,13 @@ export function SettingsPage() {
           }}
           onConfirm={handleAvatarCropConfirm}
         />
+        {previewAvatar && avatarUrl && (
+          <ImageLightbox
+            images={[avatarUrl]}
+            initialIndex={0}
+            onClose={() => setPreviewAvatar(false)}
+          />
+        )}
       </div>
     </Layout>
   );

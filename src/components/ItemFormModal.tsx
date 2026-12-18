@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AutocompleteInput } from './AutocompleteInput';
 import { BowMark } from './BowMark';
+import { ImageLightbox } from './ImageLightbox';
 import { LaceDivider } from './LaceDivider';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -120,6 +121,7 @@ export function ItemFormModal({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
   useEffect(() => {
     if (entryMode !== 'ai') return;
@@ -622,12 +624,17 @@ export function ItemFormModal({
                           return imgUrl ? (
                             <div
                               key={idx}
-                              className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-white shrink-0"
+                              onClick={() => setLightbox({ images: aiImageUrls, index: idx })}
+                              title="点击放大查看"
+                              className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-white shrink-0 cursor-zoom-in"
                             >
                               <img src={assetUrl(imgUrl)} alt={label} className="w-full h-full object-cover" />
                               <button
                                 type="button"
-                                onClick={() => removeAiPhoto(idx)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  removeAiPhoto(idx);
+                                }}
                                 className="absolute top-1 right-1 w-5 h-5 rounded-full bg-white/90 text-[#B83B5E] flex items-center justify-center shadow-xs cursor-pointer"
                                 aria-label={`移除${label}`}
                               >
@@ -703,7 +710,17 @@ export function ItemFormModal({
                     <div className="space-y-3">
                       <div className="p-4 rounded-2xl bg-white border-2 border-[var(--gold)]/70 space-y-3">
                         <div className="flex items-start gap-3.5">
-                          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-[var(--surface-soft)] shrink-0">
+                          <div
+                            onClick={() => {
+                              if (aiResponse.result.images.length > 0) {
+                                setLightbox({ images: aiResponse.result.images, index: 0 });
+                              }
+                            }}
+                            title={aiResponse.result.images.length > 0 ? '点击放大查看' : undefined}
+                            className={`w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-[var(--surface-soft)] shrink-0 ${
+                              aiResponse.result.images.length > 0 ? 'cursor-zoom-in' : ''
+                            }`}
+                          >
                             <img
                               src={assetUrl(aiResponse.result.images[0] || '/demo-assets/strawberry-jsk.svg')}
                               alt={aiResponse.result.name}
@@ -981,14 +998,19 @@ export function ItemFormModal({
                   {images.map((url, idx) => (
                     <div
                       key={`${url}-${idx}`}
-                      className="relative aspect-square rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-[var(--bg-cream)]"
+                      onClick={() => setLightbox({ images, index: idx })}
+                      title="点击放大查看"
+                      className="relative aspect-square rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-[var(--bg-cream)] cursor-zoom-in"
                     >
                       <img src={assetUrl(url)} alt={`图片 ${idx + 1}`} className="w-full h-full object-cover" />
                       <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-1">
                         {idx > 0 ? (
                           <button
                             type="button"
-                            onClick={() => makeCover(idx)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              makeCover(idx);
+                            }}
                             className="px-2 py-0.5 rounded-full bg-white/90 text-[11px] font-semibold text-[var(--ink)] shadow-xs cursor-pointer flex items-center gap-0.5"
                             title="设为主图"
                           >
@@ -1002,7 +1024,10 @@ export function ItemFormModal({
                         )}
                         <button
                           type="button"
-                          onClick={() => removeImage(idx)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeImage(idx);
+                          }}
                           className="w-6 h-6 rounded-full bg-white/90 text-[#B83B5E] flex items-center justify-center shadow-xs cursor-pointer"
                           aria-label="移除图片"
                         >
@@ -1272,6 +1297,14 @@ export function ItemFormModal({
           )}
         </div>
       </div>
+
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </div>
   );
 }

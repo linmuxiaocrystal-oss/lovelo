@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Calendar, ImagePlus, Lock, Plus, Trash2, X } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
+import { ImageLightbox } from '../components/ImageLightbox';
 import { Layout } from '../components/Layout';
 import { api, type CoordEntry, type WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
@@ -23,6 +24,7 @@ export function CoordsPage() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -268,11 +270,19 @@ export function CoordsPage() {
                 <label className="block text-sm font-semibold mb-1.5">上身返图 / 平铺搭配图</label>
                 <div className="flex flex-wrap gap-2.5">
                   {photos.map((url, idx) => (
-                    <div key={idx} className="relative w-20 h-20 rounded-xl overflow-hidden border border-[var(--border-lace)]">
+                    <div
+                      key={idx}
+                      onClick={() => setLightbox({ images: photos, index: idx })}
+                      title="点击放大查看"
+                      className="relative w-20 h-20 rounded-xl overflow-hidden border border-[var(--border-lace)] cursor-zoom-in"
+                    >
                       <img src={assetUrl(url)} alt="" className="w-full h-full object-cover" />
                       <button
                         type="button"
-                        onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPhotos((prev) => prev.filter((_, i) => i !== idx));
+                        }}
                         className="absolute top-1 right-1 w-5 h-5 rounded-full bg-white/90 text-[#B83B5E] flex items-center justify-center cursor-pointer"
                       >
                         <X className="w-3 h-3" />
@@ -364,6 +374,14 @@ export function CoordsPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </Layout>
   );
