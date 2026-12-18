@@ -4,6 +4,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { extractStoreSearchProductUrls, selectOfficialImageSources } from '../dist/server/ai.js';
 import { createApp } from '../dist/server/app.js';
 import { createDatabase } from '../dist/server/db.js';
 import {
@@ -789,6 +790,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.equal(aiImgRes.status, 200);
   assert.equal(lastSawImageUrl, true);
   assert.equal(aiImgRes.json.result.images[0], uploadedUrl);
+  assert.equal(aiImgRes.json.officialMatch, null);
   assert.equal(aiImgRes.json.bows, 0);
 
   // Grant Hana 1 bow -> upstream 500 error -> bows MUST NOT be deducted
@@ -1046,4 +1048,72 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   });
   assert.equal(promoExpiredReg.status, 201);
   assert.equal(promoExpiredReg.json.user.bows, 0);
+
+  // 18. AI brand routing & official store search result link extraction
+  assert.deepEqual(selectOfficialImageSources('Liz Lisa'), ['tokyokawaiilife']);
+  assert.deepEqual(selectOfficialImageSources('REFLEM'), ['acrotokyo']);
+  assert.deepEqual(selectOfficialImageSources('DimMoire'), ['acrotokyo']);
+  assert.deepEqual(selectOfficialImageSources('GALFY'), ['acrotokyo']);
+  assert.deepEqual(selectOfficialImageSources('TRAVAS TOKYO'), ['acrotokyo']);
+  assert.deepEqual(selectOfficialImageSources('KRY clothing'), ['kry']);
+  assert.deepEqual(selectOfficialImageSources('MA*RS'), ['lilimpark']);
+  assert.deepEqual(selectOfficialImageSources('Princess Melody'), ['lilimpark']);
+  assert.deepEqual(selectOfficialImageSources('Angelic Pretty'), ['lolibrary']);
+  assert.deepEqual(selectOfficialImageSources(''), ['lolibrary']);
+  assert.deepEqual(selectOfficialImageSources('', 'DimMoire パーカー'), ['acrotokyo']);
+  assert.deepEqual(selectOfficialImageSources('', 'liz lisa セットアップ'), ['tokyokawaiilife']);
+
+  assert.deepEqual(
+    extractStoreSearchProductUrls(
+      'lolibrary',
+      `<a href="https://lolibrary.org/items/ap-sugar-jsk">A</a><a href="https://lolibrary.org/items/ap-sugar-jsk">Dup</a>`,
+    ),
+    ['https://lolibrary.org/items/ap-sugar-jsk'],
+  );
+  assert.deepEqual(
+    extractStoreSearchProductUrls(
+      'tokyokawaiilife',
+      `<a href="https://www.tokyokawaiilife.jp/fs/lizlisaadmin/c/all-dresses">Cat</a>
+       <a href="https://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/461-6370-0">Item1</a>
+       <a href="/fs/lizlisaadmin/461-6370-0">Item1Dup</a>
+       <a href="/fs/lizlisaadmin/all-dresses/361-6251-0">Item2</a>`,
+    ),
+    [
+      'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/461-6370-0',
+      'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/461-6370-0',
+      'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/361-6251-0',
+    ],
+  );
+  assert.deepEqual(
+    extractStoreSearchProductUrls(
+      'acrotokyo',
+      `<a href="/c/item/outer/blouson">Cat</a>
+       <a href="/c/item/dim26-020blk">Dim</a>
+       <a href="https://www.acrotokyo.com/c/item/rf26-h18">Ref</a>
+       <a href="/c/item/rf26-h18">RefDup</a>`,
+    ),
+    [
+      'https://www.acrotokyo.com/c/item/dim26-020blk',
+      'https://www.acrotokyo.com/c/item/rf26-h18',
+    ],
+  );
+  assert.deepEqual(
+    extractStoreSearchProductUrls(
+      'kry',
+      `<a href="https://www.kry.tokyo/items/167109617">1</a><a href="/items/167109617">Dup</a>`,
+    ),
+    ['https://www.kry.tokyo/items/167109617'],
+  );
+  assert.deepEqual(
+    extractStoreSearchProductUrls(
+      'lilimpark',
+      `<a href=/shop/shopdetail.html?brandcode=000000007379&search=MA&sort=>1</a>
+       <a href="https://lilimpark.jp/shopdetail/000000007379">Dup</a>
+       <a href="https://lilimpark.jp/shopdetail/000000007330">2</a>`,
+    ),
+    [
+      'https://lilimpark.jp/shopdetail/000000007379',
+      'https://lilimpark.jp/shopdetail/000000007330',
+    ],
+  );
 });

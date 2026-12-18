@@ -258,8 +258,17 @@ export interface AiIdentifyResult {
   images: string[];
 }
 
+export interface AiOfficialMatch {
+  storeLabel: string;
+  name: string;
+  brand: string;
+  url: string;
+  images: string[];
+}
+
 export interface AiIdentifyResponse {
   result: AiIdentifyResult;
+  officialMatch?: AiOfficialMatch | null;
   matchedCatalog: CatalogItem[];
   bows: number;
   bowsCharged: number;

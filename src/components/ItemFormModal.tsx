@@ -229,7 +229,7 @@ export function ItemFormModal({
     }
   };
 
-  const applyAiResult = () => {
+  const applyAiResult = (includeOfficialImages = false) => {
     if (!aiResponse) return;
     const r = aiResponse.result;
     setName(r.name);
@@ -240,10 +240,15 @@ export function ItemFormModal({
     if (r.reference_price !== null && r.reference_price !== undefined && totalPrice === '') {
       setTotalPrice(String(r.reference_price));
     }
-    if (r.images.length > 0) {
+    const officialImgs =
+      includeOfficialImages && aiResponse.officialMatch?.images?.length
+        ? aiResponse.officialMatch.images
+        : [];
+    const incomingImgs = [...officialImgs, ...r.images];
+    if (incomingImgs.length > 0) {
       setImages((prev) => {
-        const merged = [...r.images, ...prev.filter((u) => !r.images.includes(u))];
-        return merged.slice(0, 12);
+        const merged = [...incomingImgs, ...prev];
+        return Array.from(new Set(merged)).slice(0, 12);
       });
     }
     setCatalogItemId(null);
@@ -646,6 +651,17 @@ export function ItemFormModal({
                                   参考 ¥{aiResponse.result.reference_price}
                                 </span>
                               )}
+                              {aiResponse.officialMatch && (
+                                <a
+                                  href={aiResponse.officialMatch.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[var(--border-lace)] text-[var(--accent-hover)] font-semibold hover:border-[var(--accent)]"
+                                >
+                                  来源：{aiResponse.officialMatch.storeLabel}
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -660,7 +676,7 @@ export function ItemFormModal({
                           </button>
                           <button
                             type="button"
-                            onClick={applyAiResult}
+                            onClick={() => applyAiResult(false)}
                             className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer"
                           >
                             <Check className="w-4 h-4" />
@@ -668,6 +684,45 @@ export function ItemFormModal({
                           </button>
                         </div>
                       </div>
+
+                      {aiImageUrl && aiResponse.officialMatch?.images?.[0] && (
+                        <div className="space-y-1.5">
+                          <div className="text-xs font-semibold text-[var(--ink-muted)]">官网参考</div>
+                          <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)]">
+                            <div className="w-12 h-12 rounded-xl overflow-hidden bg-white border border-[var(--border-lace)] shrink-0">
+                              <img
+                                src={assetUrl(aiResponse.officialMatch.images[0])}
+                                alt={aiResponse.officialMatch.name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[11px] text-[var(--ink-muted)] truncate">
+                                {aiResponse.officialMatch.storeLabel}
+                              </div>
+                              <div className="text-xs font-bold text-[var(--ink)] truncate">
+                                {aiResponse.officialMatch.name}
+                              </div>
+                            </div>
+                            <a
+                              href={aiResponse.officialMatch.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="w-7 h-7 rounded-full bg-white border border-[var(--border-lace)] flex items-center justify-center text-[var(--accent)] shrink-0"
+                              aria-label="查看官网商品页"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => applyAiResult(true)}
+                              className="btn-soft px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer shrink-0"
+                            >
+                              用官图
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       {aiResponse.matchedCatalog.length > 0 && (
                         <div className="space-y-2">

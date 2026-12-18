@@ -4,13 +4,14 @@ import express from 'express';
 import { z } from 'zod';
 import { makeAuthMiddleware, type AuthedRequest } from '../auth.js';
 import {
-  fetchOfficialImagesFromLolibrary,
+  fetchOfficialStoreMatch,
   findMatchingCatalogItems,
   getAiSettings,
   identifyDressWithAi,
   maskApiKey,
   saveAiSettings,
   testAiConnection,
+  type OfficialStoreMatch,
 } from '../ai.js';
 import type { Db } from '../db.js';
 
@@ -154,19 +155,37 @@ export function createAiRouter(db: Db, uploadsDir: string) {
     });
 
     let resultImages: string[] = [];
+    let officialMatch: OfficialStoreMatch | null = null;
     if (imageUrl) {
       resultImages = [imageUrl];
+      if (aiParsed.brand || query) {
+        officialMatch = await fetchOfficialStoreMatch({
+          query,
+          keywords: aiParsed.search_keywords,
+          name: aiParsed.name,
+          brand: aiParsed.brand,
+          category: aiParsed.category,
+          uploadsDir,
+          maxImages: 1,
+          maxQueries: 1,
+        });
+      }
     } else if (matched[0] && matched[0].score >= 4 && matched[0].item.images.length > 0) {
       resultImages = matched[0].item.images.slice(0, 2);
     } else {
-      resultImages = await fetchOfficialImagesFromLolibrary({
+      officialMatch = await fetchOfficialStoreMatch({
+        query,
         keywords: aiParsed.search_keywords,
         name: aiParsed.name,
         brand: aiParsed.brand,
         category: aiParsed.category,
         uploadsDir,
+        maxImages: 2,
+        maxQueries: 2,
       });
-      if (resultImages.length === 0 && matched[0] && matched[0].item.images.length > 0) {
+      if (officialMatch && officialMatch.images.length > 0) {
+        resultImages = officialMatch.images;
+      } else if (matched[0] && matched[0].item.images.length > 0) {
         resultImages = matched[0].item.images.slice(0, 1);
       }
     }
@@ -210,6 +229,15 @@ export function createAiRouter(db: Db, uploadsDir: string) {
         reference_price: aiParsed.reference_price,
         images: resultImages,
       },
+      officialMatch: officialMatch
+        ? {
+            storeLabel: officialMatch.storeLabel,
+            name: officialMatch.name,
+            brand: officialMatch.brand,
+            url: officialMatch.url,
+            images: officialMatch.images,
+          }
+        : null,
       matchedCatalog: matched.map((m) => m.item),
       bows: finalBows,
       bowsCharged: charge,
