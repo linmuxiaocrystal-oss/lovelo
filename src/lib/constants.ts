@@ -65,7 +65,7 @@ export const COLOR_HEX_MAP: Record<string, string> = Object.fromEntries(
   COLOR_SWATCHES.map((c) => [c.name, c.hex]),
 );
 
-export const STYLE_TAGS = ['甜系', '古典', '优雅百搭', '哥特', '中华风', '轻 lo / 日常', '华丽', '基础打底'];
+export const STYLE_TAGS = ['甜系', '古典', '优雅百搭', '哥特', '中华风', '轻 lo / 日常', '量产系', '地雷系', '华丽', '基础打底'];
 
 export const PURCHASE_CHANNELS = ['官方预约', '官方通贩', '淘宝现货', '淘宝定金', '日拍二手', '闲鱼好价', '私人定制', '朋友赠送'];
 
@@ -98,6 +98,17 @@ export const LOLITA_BRANDS = [
   'axes femme kawaii',
   'Amavel',
   'Liz Lisa',
+  'Ank Rouge',
+  'Secret Honey',
+  'ROJITA',
+  'MA*RS',
+  'evelyn',
+  'Honey Cinnamon',
+  'DearMyLove',
+  'Noemie',
+  'Swankiss',
+  'pium',
+  'michellMacaron',
   '仲夏物语',
   'Classical Puppets',
   '南鹿鸣',

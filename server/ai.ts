@@ -25,6 +25,8 @@ export const ALLOWED_STYLES = [
   '哥特',
   '中华风',
   '轻 lo / 日常',
+  '量产系',
+  '地雷系',
   '华丽',
   '基础打底',
 ] as const;
@@ -47,6 +49,17 @@ export const POPULAR_BRANDS_HINT = [
   'axes femme kawaii',
   'Amavel',
   'Liz Lisa',
+  'Ank Rouge',
+  'Secret Honey',
+  'ROJITA',
+  'MA*RS',
+  'evelyn',
+  'Honey Cinnamon',
+  'DearMyLove',
+  'Noemie',
+  'Swankiss',
+  'pium',
+  'michellMacaron',
   '仲夏物语',
   'Classical Puppets',
   '南鹿鸣',
@@ -245,6 +258,8 @@ function normalizeStyle(raw: unknown): string {
   const s = typeof raw === 'string' ? raw.trim() : '';
   if ((ALLOWED_STYLES as readonly string[]).includes(s)) return s;
   const low = s.toLowerCase();
+  if (/量产|ryousan|ryosan/.test(low)) return '量产系';
+  if (/地雷|jirai|subcul/.test(low)) return '地雷系';
   if (/哥特|gothic/.test(low)) return '哥特';
   if (/古典|classic|cla/.test(low)) return '古典';
   if (/中华|qi|han|guo/.test(low)) return '中华风';
@@ -335,21 +350,25 @@ export async function identifyDressWithAi(
   }
 
   const systemPrompt = [
-    '你是 Lolita（洛丽塔）服饰图鉴与衣橱整理专家。请根据用户提供的裙子/单品照片或名称关键词，识别该款式信息并严格只输出一个 JSON 对象（不要输出 Markdown 解释或多余文字）。',
+    '你是 Lolita（洛丽塔）及日系量产系 / 地雷系 / 少女系服饰图鉴与衣橱整理专家。请根据用户提供的裙子/单品照片或名称关键词，识别该款式信息并严格只输出一个 JSON 对象（不要输出 Markdown 解释或多余文字）。',
+    '识别原则：',
+    '1. 区分传统 Lolita（大裙摆/高腰印花/姬袖/蕾丝茶会风）与日系量产系/地雷系（短款A字裙/吊带半裙/两件套 Setup/黑粉或粉白格纹/珍珠爱心扣/大蝴蝶结领结）；切勿把 Liz Lisa、Ank Rouge、Secret Honey、ROJITA、MA*RS 等量产/地雷系款式硬套成 Angelic Pretty 或 Baby 等传统 Lo 牌。',
+    '2. 若能明确识别具体款式名则给出官方名/常用名；若无法确定精确季款名，请不要胡乱编造款名，改为输出「准确特征描述 + 型制」（例如 "粉白格纹珍珠蝴蝶结连衣裙 OP" 或 "荷叶边蝴蝶结两件套 SET"），品牌无法确认时留空 ""。',
+    '3. 两件套/Setup 优先归为 SET，吊带半裙归为 SK，短款连衣裙归为 OP，大蝴蝶结衬衫归为 BLOUSE。风格属量产系/地雷系时，将 style_tag 设为 "量产系" 或 "地雷系"。',
     'JSON 字段定义：',
-    '- "name": 字符串，单品名称（最多60字；尽量给出常见中文名或官方英文名，如 "Sugary Carnival JSK（糖果马戏团）"）。',
-    `- "brand": 字符串，品牌名；若是常见品牌请使用规范写法，参考：${POPULAR_BRANDS_HINT.slice(0, 18).join(' / ')}；完全无法判断时留空 ""。`,
+    '- "name": 字符串，单品名称（最多60字）。',
+    `- "brand": 字符串，品牌名；常见品牌参考：${POPULAR_BRANDS_HINT.join(' / ')}；完全无法判断时留空 ""。`,
     `- "category": 字符串，必须严格从以下枚举中选一个：${ITEM_CATEGORIES.join(' / ')}。`,
     `- "color": 字符串，必须严格从以下枚举中选一个：${ALLOWED_COLORS.join(' / ')}。`,
     `- "style_tag": 字符串，必须严格从以下枚举中选一个：${ALLOWED_STYLES.join(' / ')}。`,
     '- "reference_price": 数字或 null。参考人民币入手价/发售价（只填大致公认价格的数字，不带货币符号；不确定时必须填 null，不要乱猜）。',
-    '- "search_keywords": 字符串数组（最多3个），给出最适合在 Lolibrary 或站内图鉴检索官图的英文官方全称/系列名或中文俗称（例如 ["Sugary Carnival JSK", "Angelic Pretty"]）。',
+    '- "search_keywords": 字符串数组（最多3个），给出最适合检索官图的英文官方全称/系列名或品牌+款名关键词。',
   ].join('\n');
 
   const cleanQuery = (input.query || '').trim();
   const userText = cleanQuery
-    ? `请识别这款 Lolita 单品并补全信息。用户提供的名称/线索：${cleanQuery}`
-    : '请识别图片中的 Lolita 服饰或小物并补全信息。';
+    ? `请识别这款服饰单品（可能是 Lolita、量产系或地雷系）并补全信息。用户提供的名称/线索：${cleanQuery}`
+    : '请识别图片中的服饰或小物（可能是 Lolita、量产系或地雷系）并补全信息。';
 
   const userContent = input.imageDataUrl
     ? [

@@ -13,6 +13,12 @@ const BRAND_ALIASES: Record<string, string[]> = {
   'Moi-même-Moitié': ['mmm', 'moitie'],
   'Classical Puppets': ['cp'],
   'Liz Lisa': ['lizlisa', 'll'],
+  'Ank Rouge': ['ank', 'ar'],
+  'Secret Honey': ['sh', '蜜糖'],
+  ROJITA: ['rj'],
+  'MA*RS': ['mars'],
+  DearMyLove: ['dml', '梦展望'],
+  'Honey Cinnamon': ['hc'],
 };
 
 interface AutocompleteInputProps {
