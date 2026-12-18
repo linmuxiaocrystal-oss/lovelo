@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BowMark } from '../components/BowMark';
 import { CameoBrand, CornerFlourishes, PearlDivider } from '../components/DollhouseDecor';
 import { LaceDivider } from '../components/LaceDivider';
 import { useAuth } from '../context/AuthContext';
@@ -15,8 +16,23 @@ export function AuthPage() {
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
   const [inviteCode, setInviteCode] = useState(initialInvite);
+  const [promo, setPromo] = useState<{ active: boolean; bonus_bows: number; ends_at: string } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .getRegisterPromo()
+      .then((res) => setPromo(res))
+      .catch(() => {});
+  }, []);
+
+  const promoDeadlineLabel = (() => {
+    if (!promo?.ends_at) return '';
+    const d = new Date(promo.ends_at);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${d.getMonth() + 1}/${d.getDate()}`;
+  })();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -85,6 +101,15 @@ export function AuthPage() {
               注册账号
             </button>
           </div>
+
+          {mode === 'register' && promo?.active && promo.bonus_bows > 0 && (
+            <div className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)] text-xs font-semibold text-[var(--accent-hover)]">
+              <BowMark className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                限时注册赠 {promo.bonus_bows} 蝴蝶结{promoDeadlineLabel ? `（截至 ${promoDeadlineLabel}）` : ''}
+              </span>
+            </div>
+          )}
 
           {error && (
             <div className="px-4 py-2.5 rounded-xl bg-[#FFF0F3] border border-[#F3B6C6] text-sm text-[#B83B5E]">

@@ -63,9 +63,43 @@ const inviteCreateSchema = z.object({
   note: z.string().trim().max(80).default(''),
 });
 
+export function getActiveSignupPromo(
+  db: Db,
+  nowIso = new Date().toISOString(),
+): { active: boolean; bonus_bows: number; ends_at: string } {
+  const rows = db
+    .prepare("SELECT key, value FROM app_settings WHERE key IN ('signup_bonus_bows', 'signup_bonus_until')")
+    .all() as unknown as Array<{ key: string; value: string }>;
+
+  const map: Record<string, string> = {};
+  for (const r of rows) map[r.key] = r.value;
+
+  const rawBows = map.signup_bonus_bows ?? process.env.SIGNUP_BONUS_BOWS ?? '0';
+  const parsedBows = Number(rawBows);
+  const bonusBows =
+    Number.isFinite(parsedBows) && parsedBows > 0
+      ? Math.min(1000, Math.round(parsedBows))
+      : 0;
+
+  const endsAt = (map.signup_bonus_until ?? process.env.SIGNUP_BONUS_UNTIL ?? '').trim();
+  const endsMs = endsAt ? Date.parse(endsAt) : NaN;
+  const nowMs = Date.parse(nowIso);
+  const active = bonusBows > 0 && Number.isFinite(endsMs) && Number.isFinite(nowMs) && nowMs <= endsMs;
+
+  return {
+    active,
+    bonus_bows: active ? bonusBows : 0,
+    ends_at: active ? endsAt : '',
+  };
+}
+
 export function createAuthRouter(db: Db, basePath: string) {
   const router = express.Router();
   const { requireAuth, requireAdmin } = makeAuthMiddleware(db);
+
+  router.get('/auth/promo', (_req, res) => {
+    res.json(getActiveSignupPromo(db));
+  });
 
   router.post('/auth/register', (req, res) => {
     const parsed = registerSchema.safeParse(req.body);
@@ -115,7 +149,10 @@ export function createAuthRouter(db: Db, basePath: string) {
           | undefined)
       : undefined;
 
-    const initialBows = invite && inviterRow ? 2 : 0;
+    const promo = getActiveSignupPromo(db, now);
+    const promoBows = promo.active ? promo.bonus_bows : 0;
+    const inviteeBows = invite && inviterRow ? 2 : 0;
+    const initialBows = promoBows + inviteeBows;
 
     db.exec('BEGIN');
     try {
@@ -141,6 +178,14 @@ export function createAuthRouter(db: Db, basePath: string) {
 
       const userId = Number(insertRes.lastInsertRowid);
 
+      if (promoBows > 0) {
+        db.prepare(
+          `INSERT INTO bow_transactions (
+            user_id, delta, balance_after, reason, note, related_user_id, invite_code, created_at
+          ) VALUES (?, ?, ?, 'signup_promo', '限时注册福利赠送', NULL, '', ?)`,
+        ).run(userId, promoBows, promoBows, now);
+      }
+
       if (invite) {
         db.prepare('UPDATE invite_codes SET used_count = used_count + 1 WHERE code = ?').run(invite.code);
         if (inviterRow && inviterRow.id !== userId) {
@@ -157,7 +202,7 @@ export function createAuthRouter(db: Db, basePath: string) {
             `INSERT INTO bow_transactions (
               user_id, delta, balance_after, reason, note, related_user_id, invite_code, created_at
             ) VALUES (?, 2, ?, 'invitee_reward', ?, ?, ?, ?)`,
-          ).run(userId, initialBows, `填写 ${inviterRow.nickname} 的邀请码注册`, inviterRow.id, invite.code, now);
+          ).run(userId, promoBows + 2, `填写 ${inviterRow.nickname} 的邀请码注册`, inviterRow.id, invite.code, now);
 
           const existingFriend = db
             .prepare(

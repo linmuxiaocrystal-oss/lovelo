@@ -294,6 +294,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  getRegisterPromo: () =>
+    request<{ active: boolean; bonus_bows: number; ends_at: string }>('/auth/promo'),
   logout: () => request<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
   updateProfile: (payload: Record<string, unknown>) =>
     request<{ user: UserSelf }>('/auth/profile', {

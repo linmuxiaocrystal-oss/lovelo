@@ -904,4 +904,82 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.equal(marsParsed.category, 'OP');
   assert.equal(marsParsed.style_tag, '地雷系');
   assert.deepEqual(marsParsed.imageUrls, ['https://makeshop-multi-images.akamaized.net/lilimpark/itemimages/0001.jpg']);
+
+  // 17. Timed signup bonus promotion (7-day +10 bows without invite code; +12 with invite code; 0 after expiry)
+  const promoInitial = await anon('/api/auth/promo');
+  assert.equal(promoInitial.status, 200);
+  assert.equal(promoInitial.json.active, false);
+
+  const sevenDaysAhead = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  db.prepare("INSERT INTO app_settings (key, value) VALUES ('signup_bonus_bows', '10') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+  db.prepare("INSERT INTO app_settings (key, value) VALUES ('signup_bonus_until', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(sevenDaysAhead);
+
+  const promoActive = await anon('/api/auth/promo');
+  assert.equal(promoActive.status, 200);
+  assert.equal(promoActive.json.active, true);
+  assert.equal(promoActive.json.bonus_bows, 10);
+
+  const promoPlain = createCookieClient(baseUrl);
+  const promoPlainReg = await promoPlain('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: 'promo_plain',
+      password: 'password123',
+      nickname: '福利萌新',
+      inviteCode: '',
+    }),
+  });
+  assert.equal(promoPlainReg.status, 201);
+  assert.equal(promoPlainReg.json.user.bows, 10);
+
+  const promoPlainTx = await promoPlain('/api/bows/transactions');
+  assert.equal(promoPlainTx.status, 200);
+  assert.ok(
+    promoPlainTx.json.transactions.some(
+      (tx) => tx.reason === 'signup_promo' && tx.delta === 10 && tx.balance_after === 10,
+    ),
+  );
+
+  const promoInvited = createCookieClient(baseUrl);
+  const promoInvitedReg = await promoInvited('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: 'promo_invited',
+      password: 'password123',
+      nickname: '受邀福利',
+      inviteCode: momoCode,
+    }),
+  });
+  assert.equal(promoInvitedReg.status, 201);
+  assert.equal(promoInvitedReg.json.user.bows, 12);
+
+  const promoInvitedTx = await promoInvited('/api/bows/transactions');
+  assert.equal(promoInvitedTx.status, 200);
+  assert.ok(
+    promoInvitedTx.json.transactions.some(
+      (tx) => tx.reason === 'signup_promo' && tx.delta === 10 && tx.balance_after === 10,
+    ),
+  );
+  assert.ok(
+    promoInvitedTx.json.transactions.some(
+      (tx) => tx.reason === 'invitee_reward' && tx.delta === 2 && tx.balance_after === 12,
+    ),
+  );
+
+  db.prepare("UPDATE app_settings SET value = '2020-01-01T00:00:00.000Z' WHERE key = 'signup_bonus_until'").run();
+  const promoExpiredCheck = await anon('/api/auth/promo');
+  assert.equal(promoExpiredCheck.json.active, false);
+
+  const promoExpiredUser = createCookieClient(baseUrl);
+  const promoExpiredReg = await promoExpiredUser('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: 'promo_expired',
+      password: 'password123',
+      nickname: '过期测试',
+      inviteCode: '',
+    }),
+  });
+  assert.equal(promoExpiredReg.status, 201);
+  assert.equal(promoExpiredReg.json.user.bows, 0);
 });

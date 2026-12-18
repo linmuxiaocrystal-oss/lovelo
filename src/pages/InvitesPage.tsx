@@ -11,6 +11,7 @@ import { BASE_PATH } from '../lib/config';
 const REASON_LABELS: Record<string, string> = {
   invite_reward: '邀请好友奖励',
   invitee_reward: '受邀注册奖励',
+  signup_promo: '限时注册福利赠送',
   admin_adjust: '管理员调整',
   ai_identify: 'AI 识别单品',
 };
