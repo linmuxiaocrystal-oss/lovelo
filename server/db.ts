@@ -193,6 +193,12 @@ export function createDatabase(dbPath: string): Db {
     );
 
     CREATE INDEX IF NOT EXISTS idx_feedback_user_status ON feedback_messages(user_id, status);
+
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   const cols = db.prepare('PRAGMA table_info(wardrobe_items)').all() as Array<{ name: string }>;

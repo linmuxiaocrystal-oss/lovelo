@@ -1,11 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowUpLeft, BookOpen, Check, ExternalLink, ImagePlus, Link2, Lock, Search, Trash2, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowUpLeft,
+  BookOpen,
+  Check,
+  ExternalLink,
+  ImagePlus,
+  Link2,
+  Lock,
+  Search,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { AutocompleteInput } from './AutocompleteInput';
+import { BowMark } from './BowMark';
 import { LaceDivider } from './LaceDivider';
-import { api, type CatalogItem, type WardrobeItem } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import { api, type AiIdentifyResponse, type AiStatus, type CatalogItem, type WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import {
   CATEGORIES,
+  CATEGORY_SHORT_MAP,
   COLOR_SWATCHES,
   LOLITA_BRANDS,
   PURCHASE_CHANNELS,
@@ -21,7 +37,7 @@ interface ItemFormModalProps {
   onSaved: (item: WardrobeItem) => void;
 }
 
-type EntryMode = 'manual' | 'catalog' | 'link';
+type EntryMode = 'manual' | 'catalog' | 'link' | 'ai';
 
 export function ItemFormModal({
   initialItem,
@@ -29,6 +45,7 @@ export function ItemFormModal({
   onClose,
   onSaved,
 }: ItemFormModalProps) {
+  const { user, setUser } = useAuth();
   const isEdit = Boolean(initialItem);
   const [entryMode, setEntryMode] = useState<EntryMode>('manual');
 
@@ -82,9 +99,35 @@ export function ItemFormModal({
   const [loliUrl, setLoliUrl] = useState('');
   const [importingLoli, setImportingLoli] = useState(false);
 
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
+  const [loadingAiStatus, setLoadingAiStatus] = useState(false);
+  const [aiQuery, setAiQuery] = useState('');
+  const [aiImageUrl, setAiImageUrl] = useState('');
+  const [uploadingAiImage, setUploadingAiImage] = useState(false);
+  const [identifyingAi, setIdentifyingAi] = useState(false);
+  const [aiResponse, setAiResponse] = useState<AiIdentifyResponse | null>(null);
+
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (entryMode !== 'ai') return;
+    let cancelled = false;
+    setLoadingAiStatus(true);
+    api
+      .getAiStatus()
+      .then((res) => {
+        if (!cancelled) setAiStatus(res);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingAiStatus(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [entryMode]);
 
   useEffect(() => {
     if (entryMode !== 'catalog') return;
@@ -141,6 +184,70 @@ export function ItemFormModal({
     } finally {
       setImportingLoli(false);
     }
+  };
+
+  const handleUploadAiPhoto = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setUploadingAiImage(true);
+    setError('');
+    try {
+      const compressed = await compressImageFile(fileList[0]);
+      const urls = await api.uploadFiles([compressed]);
+      if (urls[0]) {
+        setAiImageUrl(urls[0]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '上传图片失败');
+    } finally {
+      setUploadingAiImage(false);
+    }
+  };
+
+  const handleIdentifyAi = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!aiQuery.trim() && !aiImageUrl) {
+      setError('请上传裙子照片或输入款式名称');
+      return;
+    }
+    setIdentifyingAi(true);
+    setError('');
+    try {
+      const res = await api.identifyDressWithAi({
+        query: aiQuery.trim() || undefined,
+        imageUrl: aiImageUrl || undefined,
+      });
+      setAiResponse(res);
+      setAiStatus((prev) => (prev ? { ...prev, user_bows: res.bows } : prev));
+      if (user && user.bows !== res.bows) {
+        setUser({ ...user, bows: res.bows });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'AI 识别失败');
+    } finally {
+      setIdentifyingAi(false);
+    }
+  };
+
+  const applyAiResult = () => {
+    if (!aiResponse) return;
+    const r = aiResponse.result;
+    setName(r.name);
+    setBrand(r.brand);
+    setCategory(r.category);
+    if (r.color) setColor(r.color);
+    if (r.style_tag) setStyleTag(r.style_tag);
+    if (r.reference_price !== null && r.reference_price !== undefined && totalPrice === '') {
+      setTotalPrice(String(r.reference_price));
+    }
+    if (r.images.length > 0) {
+      setImages((prev) => {
+        const merged = [...r.images, ...prev.filter((u) => !r.images.includes(u))];
+        return merged.slice(0, 12);
+      });
+    }
+    setCatalogItemId(null);
+    setAppliedCatalogName('');
+    setEntryMode('manual');
   };
 
   const handleUpload = async (fileList: FileList | null) => {
@@ -250,14 +357,15 @@ export function ItemFormModal({
         </div>
 
         <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
-          {/* 3-mode segmented switcher (Preset 2) */}
+          {/* 4-mode segmented switcher */}
           {!isEdit && (
-            <div className="grid grid-cols-3 p-1 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]">
+            <div className="grid grid-cols-4 p-1 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]">
               {(
                 [
                   ['manual', '手动录入'],
                   ['catalog', '图鉴选款'],
                   ['link', '链接导入'],
+                  ['ai', 'AI 识别'],
                 ] as const
               ).map(([mode, label]) => {
                 const active = entryMode === mode;
@@ -269,7 +377,7 @@ export function ItemFormModal({
                       setError('');
                       setEntryMode(mode);
                     }}
-                    className={`py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                    className={`py-2 px-1 rounded-full text-[11px] sm:text-sm font-semibold cursor-pointer transition-colors truncate ${
                       active
                         ? 'bg-white text-[var(--accent-hover)] shadow-xs'
                         : 'text-[var(--ink-muted)]'
@@ -388,6 +496,209 @@ export function ItemFormModal({
                 </button>
               </div>
             </form>
+          )}
+
+          {/* Mode: AI Identify */}
+          {!isEdit && entryMode === 'ai' && (
+            <div className="space-y-4 py-1">
+              {loadingAiStatus && !aiStatus ? (
+                <div className="h-36 rounded-2xl bg-[var(--surface-soft)] animate-pulse" />
+              ) : aiStatus && !aiStatus.enabled ? (
+                <div className="p-6 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] text-center space-y-3">
+                  <Sparkles className="w-6 h-6 text-[var(--accent)] mx-auto" />
+                  <div className="text-sm font-semibold text-[var(--ink)]">AI 识别暂未开启</div>
+                  {user?.role === 'admin' && (
+                    <Link
+                      to="/me/ai-settings"
+                      onClick={onClose}
+                      className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold"
+                    >
+                      前往配置 AI 接口
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <form onSubmit={handleIdentifyAi} className="p-4 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+                        <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+                        <span>AI 识别</span>
+                      </div>
+                      {aiStatus && (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[var(--border-lace)] text-xs font-semibold text-[var(--accent-hover)] tabular-nums">
+                          <BowMark className="w-3.5 h-3.5" />
+                          {aiStatus.is_admin_exempt
+                            ? '管理员免扣'
+                            : aiStatus.bow_cost === 0
+                              ? '限时免费'
+                              : `消耗 ${aiStatus.bow_cost} 蝴蝶结 · 余额 ${aiStatus.user_bows}`}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-start gap-3">
+                      {aiImageUrl ? (
+                        <div className="relative w-20 h-20 rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-white shrink-0">
+                          <img src={assetUrl(aiImageUrl)} alt="待识别照片" className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => setAiImageUrl('')}
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-white/90 text-[#B83B5E] flex items-center justify-center shadow-xs cursor-pointer"
+                            aria-label="移除照片"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="w-20 h-20 rounded-2xl border-2 border-dashed border-[var(--border-lace)] hover:border-[var(--accent)] bg-white flex flex-col items-center justify-center gap-1 text-[11px] text-[var(--ink-muted)] cursor-pointer shrink-0 transition-colors">
+                          <ImagePlus className="w-5 h-5 text-[var(--accent)]" />
+                          <span>{uploadingAiImage ? '上传中' : '上传照片'}</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={uploadingAiImage || identifyingAi}
+                            onChange={(e) => handleUploadAiPhoto(e.target.files)}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
+
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <input
+                          type="text"
+                          value={aiQuery}
+                          onChange={(e) => setAiQuery(e.target.value)}
+                          placeholder="输入裙子名称或关键词（可仅填名称自动补官图）"
+                          disabled={identifyingAi}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] bg-white text-sm focus:outline-none focus:border-[var(--accent)]"
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          {aiStatus && !aiStatus.is_admin_exempt && aiStatus.bow_cost > 0 && aiStatus.user_bows < aiStatus.bow_cost ? (
+                            <Link
+                              to="/me/invites"
+                              onClick={onClose}
+                              className="text-xs font-semibold text-[#B83B5E] hover:underline"
+                            >
+                              蝴蝶结不足，去获取 →
+                            </Link>
+                          ) : (
+                            <span />
+                          )}
+
+                          <button
+                            type="submit"
+                            disabled={
+                              identifyingAi ||
+                              uploadingAiImage ||
+                              (!aiQuery.trim() && !aiImageUrl) ||
+                              Boolean(
+                                aiStatus &&
+                                  !aiStatus.is_admin_exempt &&
+                                  aiStatus.bow_cost > 0 &&
+                                  aiStatus.user_bows < aiStatus.bow_cost,
+                              )
+                            }
+                            className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            {identifyingAi ? '识别中...' : '开始识别'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </form>
+
+                  {aiResponse && (
+                    <div className="space-y-3">
+                      <div className="p-4 rounded-2xl bg-white border-2 border-[var(--gold)]/70 space-y-3">
+                        <div className="flex items-start gap-3.5">
+                          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-[var(--surface-soft)] shrink-0">
+                            <img
+                              src={assetUrl(aiResponse.result.images[0] || '/demo-assets/strawberry-jsk.svg')}
+                              alt={aiResponse.result.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="text-xs text-[var(--ink-muted)] truncate">
+                              {aiResponse.result.brand || '未识别品牌'}
+                            </div>
+                            <h3 className="font-bold text-sm sm:text-base text-[var(--ink)] line-clamp-2">
+                              {aiResponse.result.name}
+                            </h3>
+                            <div className="flex flex-wrap gap-1.5 pt-0.5 text-[11px]">
+                              <span className="px-2 py-0.5 rounded-full bg-[var(--surface-blush)] text-[var(--accent-hover)] font-semibold">
+                                {CATEGORY_SHORT_MAP[aiResponse.result.category] || aiResponse.result.category}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-[var(--surface-soft)] border border-[var(--border-lace)] text-[var(--ink)]">
+                                {aiResponse.result.color}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-[var(--surface-soft)] border border-[var(--border-lace)] text-[var(--ink)]">
+                                {aiResponse.result.style_tag}
+                              </span>
+                              {aiResponse.result.reference_price !== null && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#FFF7EC] border border-[var(--gold)]/60 text-[#9B631E] font-semibold tabular-nums">
+                                  参考 ¥{aiResponse.result.reference_price}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setAiResponse(null)}
+                            className="btn-soft px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer"
+                          >
+                            重新识别
+                          </button>
+                          <button
+                            type="button"
+                            onClick={applyAiResult}
+                            className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer"
+                          >
+                            <Check className="w-4 h-4" />
+                            一键填入表单
+                          </button>
+                        </div>
+                      </div>
+
+                      {aiResponse.matchedCatalog.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-xs font-semibold text-[var(--ink-muted)]">公共图鉴相似款</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            {aiResponse.matchedCatalog.map((cat) => (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => applyCatalogItem(cat)}
+                                className="flex sm:flex-col items-center sm:items-stretch gap-2.5 p-2 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] hover:border-[var(--accent)] text-left cursor-pointer transition-colors"
+                              >
+                                <div className="w-12 h-12 sm:w-full sm:aspect-square rounded-xl overflow-hidden bg-white border border-[var(--border-lace)] shrink-0">
+                                  <img
+                                    src={assetUrl(cat.images[0] || '/demo-assets/strawberry-jsk.svg')}
+                                    alt={cat.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-[11px] text-[var(--ink-muted)] truncate">
+                                    {cat.brand || cat.category}
+                                  </div>
+                                  <div className="text-xs font-bold text-[var(--ink)] truncate">{cat.name}</div>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           )}
 
           {/* Mode: Manual Form (and Edit mode) */}

@@ -4,6 +4,7 @@ import { AnnouncementModal } from './components/AnnouncementModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { BASE_PATH } from './lib/config';
 import { initNativeShell, minimizeNativeApp } from './lib/native';
+import { AiSettingsAdminPage } from './pages/AiSettingsAdminPage';
 import { AnnouncementsAdminPage } from './pages/AnnouncementsAdminPage';
 import { AppDownloadPage } from './pages/AppDownloadPage';
 import { AuthPage } from './pages/AuthPage';
@@ -179,6 +180,14 @@ export function App() {
             element={
               <RequireAuth>
                 <AnnouncementsAdminPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/ai-settings"
+            element={
+              <RequireAuth>
+                <AiSettingsAdminPage />
               </RequireAuth>
             }
           />

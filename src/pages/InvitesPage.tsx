@@ -12,6 +12,7 @@ const REASON_LABELS: Record<string, string> = {
   invite_reward: '邀请好友奖励',
   invitee_reward: '受邀注册奖励',
   admin_adjust: '管理员调整',
+  ai_identify: 'AI 识别单品',
 };
 
 function formatDateTime(iso: string) {

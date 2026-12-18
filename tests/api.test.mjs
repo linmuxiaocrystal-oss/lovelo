@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -616,4 +617,196 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
 
   const delAnn = await demo(`/api/admin/announcements/${annId}`, { method: 'DELETE' });
   assert.equal(delAnn.status, 200);
+
+  // 15. AI identification & admin AI settings (mock OpenAI-compatible server)
+  process.env.LOVELO_DISABLE_LOLIBRARY_LOOKUP = '1';
+  let mockFail = false;
+  let mockHits = 0;
+  let lastSawImageUrl = false;
+  const mockServer = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => {
+      raw += c;
+    });
+    req.on('end', () => {
+      mockHits += 1;
+      if (mockFail) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'mock upstream failure' } }));
+        return;
+      }
+      const body = JSON.parse(raw || '{}');
+      const userMsg = Array.isArray(body.messages) ? body.messages[body.messages.length - 1] : null;
+      if (userMsg && Array.isArray(userMsg.content)) {
+        lastSawImageUrl = userMsg.content.some(
+          (p) => p?.type === 'image_url' && typeof p?.image_url?.url === 'string' && p.image_url.url.startsWith('data:image/'),
+        );
+      } else {
+        lastSawImageUrl = false;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  name: '草莓鲜奶油蛋糕 JSK',
+                  brand: 'Angelic Pretty',
+                  category: 'JSK',
+                  color: '樱花粉',
+                  style_tag: '甜系',
+                  reference_price: 1880,
+                  search_keywords: ['Strawberry Whip Cream JSK', 'Angelic Pretty'],
+                }),
+              },
+            },
+          ],
+        }),
+      );
+    });
+  });
+
+  await new Promise((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
+  const mockAddr = mockServer.address();
+  const mockBaseUrl = `http://127.0.0.1:${mockAddr.port}/v1`;
+  t.after(() => {
+    delete process.env.LOVELO_DISABLE_LOLIBRARY_LOOKUP;
+    mockServer.close();
+  });
+
+  // Fresh non-admin user with 0 bows for AI tests
+  const hana = createCookieClient(baseUrl);
+  const hanaReg = await hana('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: 'hana_ai',
+      password: 'password123',
+      nickname: '花花',
+      inviteCode: '',
+    }),
+  });
+  assert.equal(hanaReg.status, 201);
+  assert.equal(hanaReg.json.user.bows, 0);
+  const hanaId = hanaReg.json.user.id;
+
+  // Non-admin cannot access AI settings
+  const nonAdminAiGet = await hana('/api/admin/ai-settings');
+  assert.equal(nonAdminAiGet.status, 403);
+  const nonAdminAiPut = await hana('/api/admin/ai-settings', {
+    method: 'PUT',
+    body: JSON.stringify({ enabled: true }),
+  });
+  assert.equal(nonAdminAiPut.status, 403);
+
+  // Admin saves AI settings & masks key on GET
+  const saveAiRes = await demo('/api/admin/ai-settings', {
+    method: 'PUT',
+    body: JSON.stringify({
+      enabled: true,
+      api_base_url: mockBaseUrl,
+      api_key: 'sk-test-secret-9988',
+      model: 'mock-vision-v1',
+      bow_cost: 1,
+    }),
+  });
+  assert.equal(saveAiRes.status, 200);
+  assert.equal(saveAiRes.json.settings.has_api_key, true);
+  assert.equal(saveAiRes.json.settings.api_key_masked, 'sk-t****9988');
+
+  const getAiRes = await demo('/api/admin/ai-settings');
+  assert.equal(getAiRes.status, 200);
+  assert.equal(getAiRes.json.settings.api_key_masked, 'sk-t****9988');
+  assert.equal(getAiRes.json.settings.api_key, undefined);
+
+  // Admin connection test succeeds
+  const testAiRes = await demo('/api/admin/ai-settings/test', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+  assert.equal(testAiRes.status, 200);
+  assert.equal(testAiRes.json.ok, true);
+
+  // Hana has 0 bows -> rejected before hitting mock server
+  const hitsBefore = mockHits;
+  const zeroBowAi = await hana('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({ query: '草莓鲜奶油蛋糕' }),
+  });
+  assert.equal(zeroBowAi.status, 400);
+  assert.equal(mockHits, hitsBefore);
+
+  // Grant Hana 2 bows -> name-only AI identify succeeds, returns matched catalog official image, deducts 1 bow
+  const grantHana = await demo(`/api/admin/users/${hanaId}/bows`, {
+    method: 'POST',
+    body: JSON.stringify({ delta: 2, note: 'AI 测试赠送' }),
+  });
+  assert.equal(grantHana.status, 200);
+
+  const aiNameRes = await hana('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({ query: '草莓鲜奶油蛋糕' }),
+  });
+  assert.equal(aiNameRes.status, 200);
+  assert.equal(aiNameRes.json.result.name, '草莓鲜奶油蛋糕 JSK');
+  assert.equal(aiNameRes.json.result.brand, 'Angelic Pretty');
+  assert.equal(aiNameRes.json.result.category, 'JSK');
+  assert.equal(aiNameRes.json.result.color, '樱花粉');
+  assert.equal(aiNameRes.json.result.style_tag, '甜系');
+  assert.equal(aiNameRes.json.result.reference_price, 1880);
+  assert.ok(aiNameRes.json.result.images.length > 0);
+  assert.ok(aiNameRes.json.matchedCatalog.length > 0);
+  assert.equal(aiNameRes.json.bowsCharged, 1);
+  assert.equal(aiNameRes.json.bows, 1);
+
+  const hanaBowTx = await hana('/api/bows/transactions');
+  assert.equal(hanaBowTx.status, 200);
+  assert.ok(hanaBowTx.json.transactions.some((tx) => tx.reason === 'ai_identify' && tx.delta === -1));
+
+  // Hana uploads an image and calls AI identify with imageUrl -> mock sees data URI, deducts 1 bow
+  const tinyPng = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const uploadForm = new FormData();
+  uploadForm.append('files', new Blob([tinyPng], { type: 'image/png' }), 'dress.png');
+  const upRes = await hana('/api/upload', { method: 'POST', body: uploadForm });
+  assert.equal(upRes.status, 201);
+  const uploadedUrl = upRes.json.urls[0];
+
+  const aiImgRes = await hana('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({ imageUrl: uploadedUrl }),
+  });
+  assert.equal(aiImgRes.status, 200);
+  assert.equal(lastSawImageUrl, true);
+  assert.equal(aiImgRes.json.result.images[0], uploadedUrl);
+  assert.equal(aiImgRes.json.bows, 0);
+
+  // Grant Hana 1 bow -> upstream 500 error -> bows MUST NOT be deducted
+  const g3 = await demo(`/api/admin/users/${hanaId}/bows`, {
+    method: 'POST',
+    body: JSON.stringify({ delta: 1, note: '失败不扣费测试' }),
+  });
+  assert.equal(g3.status, 200);
+  mockFail = true;
+  const aiFailRes = await hana('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({ query: '香草蕾丝' }),
+  });
+  assert.equal(aiFailRes.status, 502);
+  const hanaAfterFail = await hana('/api/auth/me');
+  assert.equal(hanaAfterFail.json.user.bows, 1);
+
+  // Admin calling AI identify is exempt (bowsCharged === 0)
+  mockFail = false;
+  const demoBefore = await demo('/api/auth/me');
+  const demoAiRes = await demo('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({ query: '草莓鲜奶油蛋糕' }),
+  });
+  assert.equal(demoAiRes.status, 200);
+  assert.equal(demoAiRes.json.bowsCharged, 0);
+  const demoAfter = await demo('/api/auth/me');
+  assert.equal(demoAfter.json.user.bows, demoBefore.json.user.bows);
 });

@@ -231,6 +231,40 @@ export interface FeedbackMessage {
   replied_by_nickname: string | null;
 }
 
+export interface AiStatus {
+  enabled: boolean;
+  configured: boolean;
+  bow_cost: number;
+  is_admin_exempt: boolean;
+  user_bows: number;
+}
+
+export interface AiSettingsAdmin {
+  enabled: boolean;
+  api_base_url: string;
+  api_key_masked: string;
+  has_api_key: boolean;
+  model: string;
+  bow_cost: number;
+}
+
+export interface AiIdentifyResult {
+  name: string;
+  brand: string;
+  category: string;
+  color: string;
+  style_tag: string;
+  reference_price: number | null;
+  images: string[];
+}
+
+export interface AiIdentifyResponse {
+  result: AiIdentifyResult;
+  matchedCatalog: CatalogItem[];
+  bows: number;
+  bowsCharged: number;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (!(init?.body instanceof FormData) && !headers.has('Content-Type')) {
@@ -495,4 +529,33 @@ export const api = {
 
   adminDeleteAnnouncement: (id: number) =>
     request<{ ok: boolean }>(`/admin/announcements/${id}`, { method: 'DELETE' }),
+
+  getAiStatus: () => request<AiStatus>('/ai/status'),
+
+  identifyDressWithAi: (payload: { query?: string; imageUrl?: string }) =>
+    request<AiIdentifyResponse>('/ai/identify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  adminGetAiSettings: () => request<{ settings: AiSettingsAdmin }>('/admin/ai-settings'),
+
+  adminUpdateAiSettings: (payload: {
+    enabled?: boolean;
+    api_base_url?: string;
+    api_key?: string;
+    clear_api_key?: boolean;
+    model?: string;
+    bow_cost?: number;
+  }) =>
+    request<{ settings: AiSettingsAdmin }>('/admin/ai-settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  adminTestAiSettings: (payload?: { api_base_url?: string; api_key?: string; model?: string }) =>
+    request<{ ok: boolean; latencyMs?: number; reply?: string; error?: string }>('/admin/ai-settings/test', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
 };
