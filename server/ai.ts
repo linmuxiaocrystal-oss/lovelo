@@ -455,7 +455,7 @@ export async function identifyDressWithAi(
     '- "confidence": 字符串，必须为 "high" | "medium" | "low" 之一。',
     '- "visual_features": 字符串，简述1句衣服关键视觉要素（领型、柄图、蝴蝶结位置、袖型、材质等，供后续图库比对）。',
     '- "notes": 字符串，精简单品备注（如柄图主题/发售年份/领标文字，无法判断留空 ""）。',
-    '- "search_keywords": 字符串数组（最多4个）。传统日牌给英文官方关键词（供 Lolibrary 检索）；日系量产/地雷品牌（Liz Lisa、REFLEM、DimMoire、GALFY、TRAVAS TOKYO、KRY、MA*RS）优先给日文片假名/汉字或官方短款名（如 "セットアップ"、"パーカー"、"ワンピース"）；国牌给中文官方店名/款名。',
+    '- "search_keywords": 字符串数组（最多4个）。传统日牌给英文官方关键词（供 Lolibrary 检索）；日系量产/地雷品牌（Liz Lisa、梦展望/DearMyLove、REFLEM、DimMoire、GALFY、TRAVAS TOKYO、KRY、MA*RS）优先给日文片假名/汉字或官方短款名（如 "セットアップ"、"パーカー"、"ワンピース"）；国牌给中文官方店名/款名。',
   ].join('\n');
 
   const cleanQuery = (input.query || '').trim();
@@ -675,7 +675,8 @@ export type OfficialImageSource =
   | 'tokyokawaiilife'
   | 'acrotokyo'
   | 'kry'
-  | 'lilimpark';
+  | 'lilimpark'
+  | 'dreamvs';
 
 export interface OfficialStoreMatch {
   source: OfficialImageSource;
@@ -693,6 +694,7 @@ const OFFICIAL_STORE_LABELS: Record<OfficialImageSource, string> = {
   acrotokyo: 'ACRO TOKYO 官网',
   kry: 'KRY 官网',
   lilimpark: 'MA*RS 官网',
+  dreamvs: '梦展望官网',
 };
 
 const STORE_FETCH_HEADERS = {
@@ -706,6 +708,7 @@ function matchOfficialStoreText(text: string): OfficialImageSource | null {
   const s = text.trim();
   if (!s) return null;
   if (/liz\s*lisa|リズリサ|tokyo\s*kawaii\s*life/i.test(s)) return 'tokyokawaiilife';
+  if (/梦展望|夢展望|dreamvs|dear\s*my\s*love|yumetenbo|diable\s*baiser/i.test(s)) return 'dreamvs';
   if (/reflem|レフレム|dimmoire|ディムモアール|galfy|ガルフィー|travas|トラバス|civarize|ililil|イルイルイル|acro\s*tokyo/i.test(s)) {
     return 'acrotokyo';
   }
@@ -821,9 +824,11 @@ function buildStoreSearchQueries(
   const brandPattern =
     source === 'tokyokawaiilife'
       ? /\b(?:liz\s*lisa|tokyo\s*kawaii\s*life)\b|リズリサ/gi
-      : source === 'kry'
-        ? /\bkry(?:\s*clothing)?\b/gi
-        : /\b(?:ma\*rs|mars|princess\s*melody|lilimpark)\b|マーズ|プリメロ/gi;
+      : source === 'dreamvs'
+        ? /\b(?:dreamvs|dear\s*my\s*love(?:\s*(?:rose|whip))?|yumetenbo)\b|梦展望|夢展望/gi
+        : source === 'kry'
+          ? /\bkry(?:\s*clothing)?\b/gi
+          : /\b(?:ma\*rs|mars|princess\s*melody|lilimpark)\b|マーズ|プリメロ/gi;
 
   const stripBrand = (raw: string) =>
     cleanKeywordText(raw.replace(brandPattern, ' '))
@@ -843,6 +848,8 @@ function buildStoreSearchUrl(source: OfficialImageSource, query: string): string
   switch (source) {
     case 'tokyokawaiilife':
       return `https://www.tokyokawaiilife.jp/fs/lizlisaadmin/GoodsSearchList.html?_e_k=${encodeURIComponent('Ａ')}&keyword=${encodeURIComponent(query)}`;
+    case 'dreamvs':
+      return `https://services.mybcapps.com/bc-sf-filter/search?shop=yumetenbo.myshopify.com&q=${encodeURIComponent(query)}&limit=8`;
     case 'acrotokyo':
       return `https://www.acrotokyo.com/p/search?keyword=${encodeURIComponent(query)}`;
     case 'kry':
@@ -853,6 +860,66 @@ function buildStoreSearchUrl(source: OfficialImageSource, query: string): string
     default:
       return `https://lolibrary.org/search?search=${encodeURIComponent(query)}`;
   }
+}
+
+export function extractDreamvsSearchCandidates(payload: unknown): StoreSearchCandidateItem[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const products = (payload as { products?: unknown[] }).products;
+  if (!Array.isArray(products)) return [];
+
+  const scored: Array<{ item: StoreSearchCandidateItem; priority: number }> = [];
+  const seen = new Set<string>();
+
+  for (const raw of products) {
+    if (!raw || typeof raw !== 'object') continue;
+    const p = raw as {
+      title?: unknown;
+      handle?: unknown;
+      vendor?: unknown;
+      price_min?: unknown;
+      images_info?: Array<{ src?: unknown }>;
+      images?: Record<string, unknown>;
+    };
+    const handle = typeof p.handle === 'string' ? p.handle.trim() : '';
+    const rawTitle = typeof p.title === 'string' ? decodeHtmlEntities(p.title) : '';
+    if (!handle || !rawTitle) continue;
+    const cleanTitle = rawTitle.replace(/^(?:\s*【[^】]+】\s*)+/g, '').replace(/\s+/g, ' ').trim() || rawTitle;
+    const url = `https://dreamvs.jp/products/${handle}`;
+    if (seen.has(url)) continue;
+    seen.add(url);
+
+    let imageUrl = '';
+    if (Array.isArray(p.images_info) && typeof p.images_info[0]?.src === 'string') {
+      imageUrl = p.images_info[0].src.trim();
+    } else if (p.images && typeof p.images === 'object') {
+      const firstVal = Object.values(p.images).find((v): v is string => typeof v === 'string');
+      if (firstVal) imageUrl = firstVal.trim();
+    }
+
+    const vendor = typeof p.vendor === 'string' ? p.vendor.trim() : '';
+    const isGirlyBrand = /DearMyLove|Rose|Whip|Diable/i.test(vendor);
+    const displayBrand = /Diable/i.test(vendor)
+      ? 'Diable baiser'
+      : /Newlyme/i.test(vendor)
+        ? 'Newlyme'
+        : 'DearMyLove';
+    const priceNum = Number(p.price_min);
+    const priceText = Number.isFinite(priceNum) && priceNum > 0 ? `${Math.round(priceNum)}円` : '';
+
+    scored.push({
+      priority: isGirlyBrand ? 2 : 1,
+      item: {
+        title: cleanTitle.slice(0, 100),
+        url,
+        imageUrl,
+        priceText,
+        brand: displayBrand,
+      },
+    });
+  }
+
+  scored.sort((a, b) => b.priority - a.priority);
+  return scored.map((s) => s.item);
 }
 
 function parseOfficialStorePage(
@@ -1122,13 +1189,21 @@ export async function searchOfficialStoreCandidates(input: {
       try {
         const searchUrl = buildStoreSearchUrl(source, q);
         const res = await fetch(searchUrl, {
-          headers: STORE_FETCH_HEADERS,
+          headers:
+            source === 'dreamvs'
+              ? { ...STORE_FETCH_HEADERS, Accept: 'application/json' }
+              : STORE_FETCH_HEADERS,
           signal: AbortSignal.timeout(8000),
         });
         if (!res.ok) continue;
 
-        const html = decodeHtmlBuffer(await res.arrayBuffer(), res.headers.get('content-type') || '');
-        let items = extractStoreSearchCandidates(source, html);
+        let items: StoreSearchCandidateItem[];
+        if (source === 'dreamvs') {
+          items = extractDreamvsSearchCandidates(await res.json());
+        } else {
+          const html = decodeHtmlBuffer(await res.arrayBuffer(), res.headers.get('content-type') || '');
+          items = extractStoreSearchCandidates(source, html);
+        }
         if (items.length === 0) continue;
 
         if (source === 'lolibrary') {
@@ -1495,10 +1570,33 @@ export async function fetchOfficialStoreMatch(input: {
       try {
         const searchUrl = buildStoreSearchUrl(source, q);
         const res = await fetch(searchUrl, {
-          headers: STORE_FETCH_HEADERS,
+          headers:
+            source === 'dreamvs'
+              ? { ...STORE_FETCH_HEADERS, Accept: 'application/json' }
+              : STORE_FETCH_HEADERS,
           signal: AbortSignal.timeout(8000),
         });
         if (!res.ok) continue;
+
+        if (source === 'dreamvs') {
+          const items = extractDreamvsSearchCandidates(await res.json());
+          for (const hit of items.slice(0, 2)) {
+            if (!hit.imageUrl) continue;
+            const localImages = await mirrorLolibraryImages([hit.imageUrl], input.uploadsDir);
+            if (localImages.length > 0) {
+              return {
+                source,
+                storeLabel: OFFICIAL_STORE_LABELS[source],
+                name: hit.title,
+                brand: hit.brand || input.brand || 'DearMyLove',
+                url: hit.url,
+                images: localImages,
+                notes: `${hit.priceText ? `发售价 ¥${hit.priceText} · ` : ''}梦展望: ${hit.url}`,
+              };
+            }
+          }
+          continue;
+        }
 
         const html = decodeHtmlBuffer(await res.arrayBuffer(), res.headers.get('content-type') || '');
         const urls = extractStoreSearchProductUrls(source, html);

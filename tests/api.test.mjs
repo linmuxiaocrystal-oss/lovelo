@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  extractDreamvsSearchCandidates,
   extractStoreSearchCandidates,
   extractStoreSearchProductUrls,
   selectOfficialImageSources,
@@ -13,6 +14,7 @@ import { createApp } from '../dist/server/app.js';
 import { createDatabase } from '../dist/server/db.js';
 import {
   parseAcroTokyoHtml,
+  parseDreamvsBoostProduct,
   parseKryBaseHtml,
   parseLilimparkHtml,
   parseLolibraryHtml,
@@ -1380,4 +1382,65 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
     ],
   });
   assert.equal(searchApiParsed.length, 1);
+
+  // 20. DreamVS (梦展望 / DearMyLove) brand routing, Boost search parser & product parser
+  assert.deepEqual(selectOfficialImageSources('DearMyLove'), ['dreamvs']);
+  assert.deepEqual(selectOfficialImageSources('梦展望'), ['dreamvs']);
+  assert.deepEqual(selectOfficialImageSources('', '梦展望 蝴蝶结连衣裙'), ['dreamvs']);
+
+  const dreamvsSearchCands = extractDreamvsSearchCandidates({
+    products: [
+      {
+        title: 'ガウンワンピース',
+        handle: '529836',
+        vendor: 'Newlyme',
+        price_min: 3990,
+        images_info: [{ src: 'https://cdn.shopify.com/s/files/1/0568/5025/1938/files/529836-01.jpg' }],
+      },
+      {
+        title: '【感謝祭クーポン対象】バルーン袖リボンリボンワンピース',
+        handle: '531127',
+        vendor: 'DearMyLove',
+        price_min: 6990,
+        images_info: [{ src: 'https://cdn.shopify.com/s/files/1/0568/5025/1938/files/531127-01.jpg' }],
+      },
+    ],
+  });
+  assert.equal(dreamvsSearchCands.length, 2);
+  assert.equal(dreamvsSearchCands[0].brand, 'DearMyLove'); // Girly line ranked ahead of Newlyme
+  assert.equal(dreamvsSearchCands[0].title, 'バルーン袖リボンリボンワンピース');
+  assert.equal(dreamvsSearchCands[0].url, 'https://dreamvs.jp/products/531127');
+
+  const dmlBoostParsed = parseDreamvsBoostProduct(
+    {
+      title: '【感謝祭クーポン対象】バルーン袖リボンリボンワンピース',
+      handle: '531127',
+      vendor: 'DearMyLove',
+      product_type: 'ワンピース',
+      price_min: 6990,
+      tags: ['量産型'],
+      images_info: [{ src: 'https://cdn.shopify.com/s/files/1/0568/5025/1938/files/531127-01.jpg' }],
+    },
+    'https://dreamvs.jp/products/531127',
+  );
+  assert.equal(dmlBoostParsed.brand, 'DearMyLove');
+  assert.equal(dmlBoostParsed.category, 'OP');
+  assert.equal(dmlBoostParsed.style_tag, '量产系');
+  assert.ok(dmlBoostParsed.notes.includes('6990 JPY'));
+  assert.equal(dmlBoostParsed.imageUrls.length, 1);
+
+  const diableBoostParsed = parseDreamvsBoostProduct(
+    {
+      title: '裾ドロストオーバーサイズ合皮ブルゾン',
+      handle: '535779',
+      vendor: 'Diable baiser',
+      product_type: 'アウター',
+      price_min: 7990,
+      images: { '1': 'https://cdn.shopify.com/s/files/1/0568/5025/1938/files/535779-01.jpg' },
+    },
+    'https://dreamvs.jp/products/535779',
+  );
+  assert.equal(diableBoostParsed.brand, 'Diable baiser');
+  assert.equal(diableBoostParsed.style_tag, '地雷系');
+  assert.equal(diableBoostParsed.imageUrls.length, 1);
 });

@@ -94,7 +94,7 @@ export function detectImportSource(url: URL): ImportSourceKind {
   if (host === 'kry.tokyo' || host === 'www.kry.tokyo') return 'kry';
   if (host === 'a-am-studio.jp' || host === 'www.a-am-studio.jp') return 'amilige';
   throw new Error(
-    '暂不支持该网站链接，目前支持 Lolibrary、Liz Lisa、MA*RS、ACRO TOKYO (REFLEM/DimMoire/GALFY)、KRY、Amilige 官网',
+    '暂不支持该网站链接，目前支持 Lolibrary、Liz Lisa、梦展望 (DearMyLove)、MA*RS、ACRO TOKYO (REFLEM/DimMoire/GALFY)、KRY、Amilige 官网',
   );
 }
 
@@ -107,7 +107,7 @@ export function validateLolibraryItemUrl(raw: string): URL {
   }
   if (url.protocol !== 'https:' || !ALLOWED_PAGE_HOSTS.has(url.hostname.toLowerCase())) {
     throw new Error(
-      '仅支持 Lolibrary、Liz Lisa、MA*RS、ACRO TOKYO (REFLEM/DimMoire/GALFY)、KRY、Amilige 官网商品链接',
+      '仅支持 Lolibrary、Liz Lisa、梦展望 (DearMyLove)、MA*RS、ACRO TOKYO (REFLEM/DimMoire/GALFY)、KRY、Amilige 官网商品链接',
     );
   }
 
@@ -424,6 +424,71 @@ function cleanStoreProductTitle(raw: string): string {
     .trim();
 }
 
+export function parseDreamvsBoostProduct(
+  product: Record<string, unknown>,
+  sourceUrl: string,
+): ParsedLolibraryItem {
+  const rawTitle = typeof product.title === 'string' ? decodeHtmlEntities(product.title) : '';
+  if (!rawTitle) {
+    throw new Error('未能从梦展望官方商城读取到商品名称');
+  }
+  const cleanTitle = cleanStoreProductTitle(rawTitle) || rawTitle;
+  const rawVendor = typeof product.vendor === 'string' ? product.vendor.trim() : '';
+  const productType = typeof product.product_type === 'string' ? product.product_type.trim() : '';
+  const tagsStr = Array.isArray(product.tags)
+    ? product.tags.filter((t): t is string => typeof t === 'string').join(' ')
+    : typeof product.tags === 'string'
+      ? product.tags
+      : '';
+  const combinedText = `${rawTitle} ${productType} ${tagsStr}`;
+
+  let brand = 'DearMyLove';
+  if (/Diable\s*baiser/i.test(rawVendor)) brand = 'Diable baiser';
+  else if (/Newlyme/i.test(rawVendor)) brand = 'Newlyme';
+  else if (/DearMyLove|Rose|Whip|yumetenbo|^$/i.test(rawVendor)) brand = 'DearMyLove';
+  else brand = rawVendor;
+
+  const category = mapCategory(`${productType} ${cleanTitle}`);
+  const color = mapColor(cleanTitle);
+  const style_tag =
+    brand === 'Diable baiser' || /地雷|サブジラ|jirai/i.test(combinedText) ? '地雷系' : '量产系';
+
+  const rawImgs: string[] = [];
+  if (Array.isArray(product.images_info)) {
+    for (const img of product.images_info) {
+      if (img && typeof img === 'object' && typeof (img as { src?: unknown }).src === 'string') {
+        rawImgs.push((img as { src: string }).src);
+      }
+    }
+  }
+  if (rawImgs.length === 0 && product.images && typeof product.images === 'object') {
+    for (const val of Object.values(product.images as Record<string, unknown>)) {
+      if (typeof val === 'string') rawImgs.push(val);
+    }
+  }
+  const imageUrls = filterAllowedImages(rawImgs, 6);
+
+  const priceNum = Number(product.price_min);
+  const noteParts: string[] = [];
+  if (Number.isFinite(priceNum) && priceNum > 0) {
+    noteParts.push(`发售价 ¥${Math.round(priceNum)} JPY`);
+  }
+  noteParts.push(`梦展望: ${sourceUrl}`);
+
+  return {
+    name: cleanTitle.slice(0, 80),
+    brand,
+    category,
+    color,
+    style_tag,
+    release_year: String(new Date().getFullYear()),
+    reference_price: null,
+    imageUrls,
+    notes: noteParts.join(' · ').slice(0, 500),
+    sourceUrl,
+  };
+}
+
 export function parseShopifyProductJson(
   payload: unknown,
   sourceUrl: string,
@@ -707,7 +772,52 @@ export async function fetchAndImportLolibraryUrl(rawUrl: string, uploadsDir: str
   const kind = detectImportSource(validUrl);
   let parsed: ParsedLolibraryItem;
 
-  if (kind === 'ailand' || kind === 'dreamvs' || kind === 'amilige') {
+  if (kind === 'dreamvs') {
+    const prodMatch = validUrl.pathname.match(/\/products\/([^/?#]+)/i);
+    if (!prodMatch?.[1]) {
+      throw new Error('未能从链接中解析出梦展望商品标识');
+    }
+    const handle = prodMatch[1];
+    let boostMatched: Record<string, unknown> | null = null;
+    try {
+      const boostUrl = `https://services.mybcapps.com/bc-sf-filter/search?shop=yumetenbo.myshopify.com&q=${encodeURIComponent(handle)}&limit=10`;
+      const boostRes = await fetch(boostUrl, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (boostRes.ok) {
+        const boostJson = (await boostRes.json()) as { products?: unknown[] };
+        const products = Array.isArray(boostJson?.products) ? boostJson.products : [];
+        boostMatched =
+          (products.find(
+            (p) =>
+              p &&
+              typeof p === 'object' &&
+              String((p as { handle?: unknown }).handle || '').toLowerCase() === handle.toLowerCase(),
+          ) as Record<string, unknown> | undefined) ?? null;
+      }
+    } catch {
+      // Fall back to direct Shopify product JSON endpoint
+    }
+
+    if (boostMatched) {
+      parsed = parseDreamvsBoostProduct(boostMatched, validUrl.toString());
+    } else {
+      const jsonUrl = `${validUrl.origin}/products/${handle}.json`;
+      const res = await fetch(jsonUrl, {
+        headers: {
+          'User-Agent': USER_AGENT,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!res.ok) {
+        throw new Error(`梦展望商品读取失败（HTTP ${res.status}）`);
+      }
+      const json = await res.json();
+      parsed = parseShopifyProductJson(json, validUrl.toString(), 'dreamvs');
+    }
+  } else if (kind === 'ailand' || kind === 'amilige') {
     const prodMatch = validUrl.pathname.match(/\/products\/([^/?#]+)/i);
     if (!prodMatch?.[1]) {
       throw new Error('未能从链接中解析出商品标识');

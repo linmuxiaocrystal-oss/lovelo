@@ -105,6 +105,7 @@ export const LOLITA_BRANDS = [
   'evelyn',
   'Honey Cinnamon',
   'DearMyLove',
+  '梦展望',
   'Noemie',
   'Swankiss',
   'pium',
@@ -152,6 +153,7 @@ export const LOLITA_BRANDS = [
 export const SUPPORTED_IMPORT_STORES = [
   { label: 'Lolibrary', href: 'https://lolibrary.org/' },
   { label: 'Liz Lisa', href: 'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/c/all-dresses' },
+  { label: '梦展望', href: 'https://dreamvs.jp/collections/dearmylove' },
   { label: 'MA*RS', href: 'https://lilimpark.jp/' },
   { label: 'GALFY', href: 'https://www.acrotokyo.com/c/select/galfy' },
   { label: 'KRY', href: 'https://www.kry.tokyo/' },
