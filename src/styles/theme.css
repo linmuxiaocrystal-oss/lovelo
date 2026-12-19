@@ -269,6 +269,32 @@ body {
   }
 }
 
+@keyframes longPressFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.longpress-card-pressing {
+  transform: scale(0.95) !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 4px rgba(217, 107, 138, 0.16) !important;
+}
+
+.longpress-ring {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: longPressFill 300ms linear forwards;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lace-card,
   .dollhouse-card,

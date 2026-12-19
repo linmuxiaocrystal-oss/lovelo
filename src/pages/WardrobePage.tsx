@@ -3,8 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 import { Heart, Lock, Plus, Search, Sparkles } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { FadeImage } from '../components/FadeImage';
+import { useFeedback } from '../components/FeedbackProvider';
+import { ImageLightbox } from '../components/ImageLightbox';
 import { ItemDetailModal } from '../components/ItemDetailModal';
 import { ItemFormModal } from '../components/ItemFormModal';
+import { ItemQuickActionSheet } from '../components/ItemQuickActionSheet';
 import { Layout } from '../components/Layout';
 import { MobileColsToggle } from '../components/MobileColsToggle';
 import { useAuth } from '../context/AuthContext';
@@ -20,12 +23,136 @@ import {
   STATUS_LABEL_MAP,
   STATUS_OPTIONS,
 } from '../lib/constants';
+import { useLongPress } from '../lib/useLongPress';
 import { useMobileCols } from '../lib/useMobileCols';
 
 const WARDROBE_PAGE_SIZE = 30;
 
+function WardrobeCard({
+  item,
+  isCompact3,
+  onOpen,
+  onLongPress,
+}: {
+  item: WardrobeItem;
+  isCompact3: boolean;
+  onOpen: (item: WardrobeItem) => void;
+  onLongPress: (item: WardrobeItem) => void;
+}) {
+  const cover = item.images[0] || '/demo-assets/strawberry-jsk.svg';
+  const { pressing, handlers, consumeClickIfLongPressed } = useLongPress({
+    onLongPress: () => onLongPress(item),
+    delayMs: 300,
+    moveThresholdPx: 10,
+  });
+
+  return (
+    <article
+      {...handlers}
+      onClick={() => {
+        if (consumeClickIfLongPressed()) return;
+        onOpen(item);
+      }}
+      className={`dollhouse-card lace-card-interactive cursor-pointer flex flex-col select-none relative ${
+        isCompact3 ? 'p-1.5 sm:p-3.5 rounded-[18px] sm:rounded-[26px]' : 'p-2.5 sm:p-3.5'
+      } ${pressing ? 'longpress-card-pressing' : ''}`}
+      style={{ WebkitTouchCallout: 'none' }}
+    >
+      <CornerFlourishes compact={isCompact3} />
+      <div
+        className={`overflow-hidden border border-[var(--border-lace)] sm:border-2 bg-[var(--surface-soft)] ${
+          isCompact3
+            ? 'aspect-[4/5] sm:aspect-square rounded-t-[32px] sm:rounded-t-[84px] rounded-b-[11px] sm:rounded-b-[18px]'
+            : 'aspect-square rounded-t-[60px] sm:rounded-t-[84px] rounded-b-[16px] sm:rounded-b-[18px]'
+        }`}
+      >
+        <FadeImage
+          src={assetUrl(cover)}
+          alt={item.name}
+          className="w-full h-full object-cover"
+        />
+      </div>
+
+      <div
+        className={`px-0.5 flex-1 flex flex-col justify-between text-center ${
+          isCompact3 ? 'pt-1.5 sm:pt-3 gap-1 sm:gap-2' : 'pt-2.5 sm:pt-3 gap-2'
+        }`}
+      >
+        <div>
+          <div
+            className={`text-[var(--ink-muted)] truncate ${
+              isCompact3 ? 'text-[10px] sm:text-xs leading-tight' : 'text-xs'
+            }`}
+          >
+            {item.brand || CATEGORY_SHORT_MAP[item.category]}
+          </div>
+          <h3
+            className={`font-bold text-[var(--ink)] mt-0.5 leading-snug ${
+              isCompact3
+                ? 'text-[11px] sm:text-[15px] truncate sm:whitespace-normal sm:line-clamp-2'
+                : 'text-sm sm:text-[15px] line-clamp-2'
+            }`}
+          >
+            {item.name}
+          </h3>
+        </div>
+
+        <div
+          className={`border-t border-dotted border-[var(--gold)] flex items-center justify-center flex-wrap ${
+            isCompact3
+              ? 'pt-1 sm:pt-2 gap-x-1 sm:gap-x-2 gap-y-0.5 text-[10px] sm:text-xs'
+              : 'pt-2 gap-x-2 gap-y-1 text-xs'
+          }`}
+        >
+          <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
+            <span
+              className={`rounded-full ${isCompact3 ? 'w-1.5 h-1.5 sm:w-2 sm:h-2' : 'w-2 h-2'}`}
+              style={{ backgroundColor: STATUS_COLOR_MAP[item.status] || '#D96B8A' }}
+            />
+            <span className={isCompact3 ? 'hidden sm:inline' : ''}>
+              {STATUS_LABEL_MAP[item.status]}
+            </span>
+          </span>
+          <span className={`text-[var(--gold)] ${isCompact3 ? 'hidden sm:inline' : ''}`}>✦</span>
+          <span className="font-bold text-[var(--accent-hover)] tabular-nums truncate">
+            {item.status === 'preorder' && item.balance_price !== null
+              ? `待补 ¥${item.balance_price}`
+              : item.total_price !== null
+                ? `¥${item.total_price}`
+                : CATEGORY_SHORT_MAP[item.category]}
+          </span>
+          {(item.is_private || item.like_count > 0) && (
+            <span
+              className={`items-center gap-1.5 text-[var(--ink-muted)] tabular-nums ${
+                isCompact3 ? 'hidden sm:inline-flex' : 'inline-flex'
+              }`}
+            >
+              {item.is_private && <Lock className="w-3.5 h-3.5" aria-label="私密" />}
+              {item.like_count > 0 && (
+                <span className="inline-flex items-center gap-0.5">
+                  <Heart className="w-3 h-3 text-[var(--accent)] fill-[var(--accent)]" />
+                  {item.like_count}
+                </span>
+              )}
+            </span>
+          )}
+          <span
+            className={`rounded-full border border-[var(--gold)] ${
+              isCompact3 ? 'hidden sm:inline-block w-2.5 h-2.5' : 'w-2.5 h-2.5'
+            }`}
+            style={{ backgroundColor: COLOR_HEX_MAP[item.color] || '#F6B5C8' }}
+            title={item.color}
+          />
+        </div>
+      </div>
+      {pressing && <span className="longpress-ring" aria-hidden="true" />}
+    </article>
+  );
+}
+
 export function WardrobePage() {
   const { user } = useAuth();
+  const { toast, confirm } = useFeedback();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [items, setItems] = useState<WardrobeItem[]>([]);
@@ -39,6 +166,9 @@ export function WardrobePage() {
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState<WardrobeItem | null>(null);
   const [selectedItem, setSelectedItem] = useState<WardrobeItem | null>(null);
+  const [quickItem, setQuickItem] = useState<WardrobeItem | null>(null);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [lightboxImages, setLightboxImages] = useState<string[] | null>(null);
   const [mobileCols, setMobileCols] = useMobileCols();
   const [visibleCount, setVisibleCount] = useState(WARDROBE_PAGE_SIZE);
 
@@ -120,6 +250,74 @@ export function WardrobePage() {
     if (selectedItem?.id === saved.id) setSelectedItem(saved);
     setShowForm(false);
     setEditingItem(null);
+  };
+
+  const replaceLocalItem = (updated: WardrobeItem) => {
+    setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+    if (selectedItem?.id === updated.id) setSelectedItem(updated);
+  };
+
+  const handleQuickStatus = async (item: WardrobeItem, nextStatus: WardrobeItem['status']) => {
+    if (item.status === nextStatus) return;
+    setQuickBusy(true);
+    try {
+      const res = await api.updateItem(item.id, { status: nextStatus });
+      replaceLocalItem(res.item);
+      setQuickItem(null);
+      toast(`已切换为「${STATUS_LABEL_MAP[nextStatus] || nextStatus}」`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '操作失败', 'error');
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+
+  const handleQuickCompleteBalance = async (item: WardrobeItem) => {
+    setQuickBusy(true);
+    try {
+      const res = await api.completeBalance(item.id);
+      replaceLocalItem(res.item);
+      setQuickItem(null);
+      toast('已补尾款，转为已拥有');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '操作失败', 'error');
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+
+  const handleQuickTogglePrivate = async (item: WardrobeItem) => {
+    setQuickBusy(true);
+    try {
+      const nextPriv = !item.is_private;
+      const res = await api.updateItem(item.id, { is_private: nextPriv });
+      replaceLocalItem(res.item);
+      setQuickItem(null);
+      toast(nextPriv ? '已设为仅自己可见' : '已取消私密');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '操作失败', 'error');
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+
+  const handleQuickDelete = async (item: WardrobeItem) => {
+    setQuickItem(null);
+    const ok = await confirm({
+      title: '移除单品？',
+      message: `确定要从衣橱中移除「${item.name}」吗？`,
+      confirmText: '确认移除',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.deleteItem(item.id);
+      setItems((prev) => prev.filter((x) => x.id !== item.id));
+      if (selectedItem?.id === item.id) setSelectedItem(null);
+      toast('已移除单品', 'default');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '删除失败', 'error');
+    }
   };
 
   return (
@@ -267,107 +465,15 @@ export function WardrobePage() {
                 : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5'
             }
           >
-            {filteredItems.slice(0, visibleCount).map((item) => {
-              const cover = item.images[0] || '/demo-assets/strawberry-jsk.svg';
-              const isCompact3 = mobileCols === 3;
-              return (
-                <article
-                  key={item.id}
-                  onClick={() => setSelectedItem(item)}
-                  className={`dollhouse-card lace-card-interactive cursor-pointer flex flex-col ${
-                    isCompact3 ? 'p-1.5 sm:p-3.5 rounded-[18px] sm:rounded-[26px]' : 'p-2.5 sm:p-3.5'
-                  }`}
-                >
-                  <CornerFlourishes compact={isCompact3} />
-                  <div
-                    className={`overflow-hidden border border-[var(--border-lace)] sm:border-2 bg-[var(--surface-soft)] ${
-                      isCompact3
-                        ? 'aspect-[4/5] sm:aspect-square rounded-t-[32px] sm:rounded-t-[84px] rounded-b-[11px] sm:rounded-b-[18px]'
-                        : 'aspect-square rounded-t-[60px] sm:rounded-t-[84px] rounded-b-[16px] sm:rounded-b-[18px]'
-                    }`}
-                  >
-                    <FadeImage
-                      src={assetUrl(cover)}
-                      alt={item.name}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-
-                  <div
-                    className={`px-0.5 flex-1 flex flex-col justify-between text-center ${
-                      isCompact3 ? 'pt-1.5 sm:pt-3 gap-1 sm:gap-2' : 'pt-2.5 sm:pt-3 gap-2'
-                    }`}
-                  >
-                    <div>
-                      <div
-                        className={`text-[var(--ink-muted)] truncate ${
-                          isCompact3 ? 'text-[10px] sm:text-xs leading-tight' : 'text-xs'
-                        }`}
-                      >
-                        {item.brand || CATEGORY_SHORT_MAP[item.category]}
-                      </div>
-                      <h3
-                        className={`font-bold text-[var(--ink)] mt-0.5 leading-snug ${
-                          isCompact3
-                            ? 'text-[11px] sm:text-[15px] truncate sm:whitespace-normal sm:line-clamp-2'
-                            : 'text-sm sm:text-[15px] line-clamp-2'
-                        }`}
-                      >
-                        {item.name}
-                      </h3>
-                    </div>
-
-                    <div
-                      className={`border-t border-dotted border-[var(--gold)] flex items-center justify-center flex-wrap ${
-                        isCompact3
-                          ? 'pt-1 sm:pt-2 gap-x-1 sm:gap-x-2 gap-y-0.5 text-[10px] sm:text-xs'
-                          : 'pt-2 gap-x-2 gap-y-1 text-xs'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
-                        <span
-                          className={`rounded-full ${isCompact3 ? 'w-1.5 h-1.5 sm:w-2 sm:h-2' : 'w-2 h-2'}`}
-                          style={{ backgroundColor: STATUS_COLOR_MAP[item.status] || '#D96B8A' }}
-                        />
-                        <span className={isCompact3 ? 'hidden sm:inline' : ''}>
-                          {STATUS_LABEL_MAP[item.status]}
-                        </span>
-                      </span>
-                      <span className={`text-[var(--gold)] ${isCompact3 ? 'hidden sm:inline' : ''}`}>✦</span>
-                      <span className="font-bold text-[var(--accent-hover)] tabular-nums truncate">
-                        {item.status === 'preorder' && item.balance_price !== null
-                          ? `待补 ¥${item.balance_price}`
-                          : item.total_price !== null
-                            ? `¥${item.total_price}`
-                            : CATEGORY_SHORT_MAP[item.category]}
-                      </span>
-                      {(item.is_private || item.like_count > 0) && (
-                        <span
-                          className={`items-center gap-1.5 text-[var(--ink-muted)] tabular-nums ${
-                            isCompact3 ? 'hidden sm:inline-flex' : 'inline-flex'
-                          }`}
-                        >
-                          {item.is_private && <Lock className="w-3.5 h-3.5" aria-label="私密" />}
-                          {item.like_count > 0 && (
-                            <span className="inline-flex items-center gap-0.5">
-                              <Heart className="w-3 h-3 text-[var(--accent)] fill-[var(--accent)]" />
-                              {item.like_count}
-                            </span>
-                          )}
-                        </span>
-                      )}
-                      <span
-                        className={`rounded-full border border-[var(--gold)] ${
-                          isCompact3 ? 'hidden sm:inline-block w-2.5 h-2.5' : 'w-2.5 h-2.5'
-                        }`}
-                        style={{ backgroundColor: COLOR_HEX_MAP[item.color] || '#F6B5C8' }}
-                        title={item.color}
-                      />
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+            {filteredItems.slice(0, visibleCount).map((item) => (
+              <WardrobeCard
+                key={item.id}
+                item={item}
+                isCompact3={mobileCols === 3}
+                onOpen={setSelectedItem}
+                onLongPress={setQuickItem}
+              />
+            ))}
           </div>
         )}
 
@@ -410,6 +516,41 @@ export function WardrobePage() {
             setSelectedItem(updated);
             setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
           }}
+        />
+      )}
+
+      {quickItem && (
+        <ItemQuickActionSheet
+          item={quickItem}
+          busy={quickBusy}
+          onClose={() => {
+            if (!quickBusy) setQuickItem(null);
+          }}
+          onCompleteBalance={handleQuickCompleteBalance}
+          onChangeStatus={handleQuickStatus}
+          onTogglePrivate={handleQuickTogglePrivate}
+          onEdit={(item) => {
+            setQuickItem(null);
+            setEditingItem(item);
+            setShowForm(true);
+          }}
+          onPreviewImages={(item) => {
+            setQuickItem(null);
+            setLightboxImages(item.images.length > 0 ? item.images : ['/demo-assets/strawberry-jsk.svg']);
+          }}
+          onViewDetail={(item) => {
+            setQuickItem(null);
+            setSelectedItem(item);
+          }}
+          onDelete={handleQuickDelete}
+        />
+      )}
+
+      {lightboxImages && (
+        <ImageLightbox
+          images={lightboxImages}
+          initialIndex={0}
+          onClose={() => setLightboxImages(null)}
         />
       )}
     </Layout>
