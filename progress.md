@@ -2,7 +2,7 @@
 
 > 更新时间：2026-12-20  
 > 当前分支：`main`（最新功能提交：`bfa296f`）  
-> Service Worker 缓存版本：`lovelo-shell-v36`
+> Service Worker 缓存版本：`lovelo-shell-v36`（已上线）
 
 ---
 
@@ -13,6 +13,7 @@
 - **线上地址**：`https://ovochat.xyz/lovelo/`
 - **代码仓库**：`https://github.com/linmuxiaocrystal-oss/lovelo`
 - **健康检查**：`https://ovochat.xyz/lovelo/api/health`（当前返回 `200 OK`）
+- **当前线上状态**：`lovelo-shell-v36` 已部署，PM2 `lovelo` 状态 `online`（2026-12-20 更新）
 
 ---
 
@@ -107,7 +108,7 @@
 
 - **前端与服务端构建**：`npm run build` 通过。
 - **自动化测试**：`npm test`（`tests/api.test.mjs`）通过（`1 pass / 0 fail`），涵盖全栈 API、隐私边界、AI 两阶段重排、免费重搜计费与防盗用、AI 识别可靠性判定矩阵、未识别不扣费/不写流水/不消耗免费重搜、各官方商城解析器、Web Search 解析、SSRF 拦截、孤儿临时图清理及单品/图鉴分页接口。
-- **线上实测**：`https://ovochat.xyz/lovelo/api/health` 返回 `200`；Liz Lisa、梦展望（DreamVS）、REFLEM、KRY clothing、MA\*RS 的多候选检索与图片镜像均在服务器上验证通过。
+- **线上实测**：2026-12-20 最近一次部署后，`https://ovochat.xyz/lovelo/api/health` 返回 `200`，公网 `sw.js` 首行为 `CACHE_NAME = 'lovelo-shell-v36'`，页面引用 `index-B7EGApFK.js` / `index-CKGQnt6j.css`；线上 JS 已确认包含「兔子先生正在全力搜索中...」与 `ai-progress-fill`，不再包含旧三阶段提示代码。Liz Lisa、梦展望（DreamVS）、REFLEM、KRY clothing、MA\*RS 的多候选检索与图片镜像此前已在服务器上验证通过。
 - **动效实测**：在隔离临时数据目录下用无头浏览器复测：设置页已无「浪漫动效」卡片与开关，旧本地偏好字段被清理，页面无花瓣节点；卡片错落入场、点赞爱心迸发（9 枚粒子）、账本补尾款彩带（46 片 + 横幅）均正常且无控制台报错；`npm run build`、前端类型检查与 `npm test` 通过。
 - **AI 未识别实测**：在隔离临时数据中用无头浏览器 mock 验证：未识别时只显示「搜索失败」卡，无「一键填入」/候选/旧结果，手动录入草稿与 AI 线索未被改动，余额显示不变；纠偏重搜失败后免费重搜仍保留 1 次并可继续成功重搜，无控制台报错。
 - **AI 进度条实测**：无头浏览器 mock 延迟请求验证：首次识别与补充线索重搜都只显示一条进度条和实时百分比（350ms 约 6% → 1.85s 约 36% → 4.35s 约 66%，随进度增长），文案为「兔子先生正在全力搜索中...」，不再出现任何阶段名称；请求结束后进度条消失并恢复结果展示，`role="progressbar"` 无障碍属性正确，无控制台报错。
