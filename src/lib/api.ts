@@ -291,7 +291,8 @@ export interface AiIdentifyCandidate {
   catalogId?: number | null;
 }
 
-export interface AiIdentifyResponse {
+export interface AiIdentifySuccess {
+  recognized: true;
   result: AiIdentifyResult;
   candidates?: AiIdentifyCandidate[];
   refineToken?: string;
@@ -301,6 +302,32 @@ export interface AiIdentifyResponse {
   matchedCatalog: CatalogItem[];
   bows: number;
   bowsCharged: number;
+}
+
+export interface AiIdentifyFailure {
+  recognized: false;
+  code: 'AI_NOT_RECOGNIZED';
+  error: string;
+  bows: number;
+  bowsCharged: 0;
+  refineToken?: string;
+  freeRetriesLeft?: number;
+}
+
+export type AiIdentifyResponse = AiIdentifySuccess | AiIdentifyFailure;
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  data: Record<string, unknown>;
+
+  constructor(message: string, status: number, data: Record<string, unknown> = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = typeof data.code === 'string' ? data.code : '';
+    this.data = data;
+  }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -315,7 +342,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(typeof data?.error === 'string' ? data.error : '请求失败，请稍后再试');
+    throw new ApiError(
+      typeof data?.error === 'string' ? data.error : '请求失败，请稍后再试',
+      res.status,
+      data && typeof data === 'object' ? data : {},
+    );
   }
   return data as T;
 }
@@ -592,7 +623,7 @@ export const api = {
     refineToken?: string;
     feedback?: string;
   }) =>
-    request<AiIdentifyResponse>('/ai/identify', {
+    request<AiIdentifySuccess>('/ai/identify', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

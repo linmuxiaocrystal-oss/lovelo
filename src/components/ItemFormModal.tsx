@@ -9,6 +9,7 @@ import {
   Link2,
   Lock,
   Search,
+  SearchX,
   Sparkles,
   Trash2,
   X,
@@ -22,8 +23,10 @@ import { useAuth } from '../context/AuthContext';
 import { useMotion } from '../context/MotionContext';
 import {
   api,
+  ApiError,
   type AiIdentifyCandidate,
-  type AiIdentifyResponse,
+  type AiIdentifyFailure,
+  type AiIdentifySuccess,
   type AiStatus,
   type CatalogItem,
   type WardrobeItem,
@@ -126,7 +129,9 @@ export function ItemFormModal({
   const [aiFeedback, setAiFeedback] = useState('');
   const [refiningAi, setRefiningAi] = useState(false);
   const [aiStageIdx, setAiStageIdx] = useState(0);
-  const [aiResponse, setAiResponse] = useState<AiIdentifyResponse | null>(null);
+  const [aiResponse, setAiResponse] = useState<AiIdentifySuccess | null>(null);
+  const [aiFailure, setAiFailure] = useState<string | null>(null);
+  const [aiRefine, setAiRefine] = useState<{ token: string; freeRetriesLeft: number } | null>(null);
 
   useEffect(() => {
     if (!identifyingAi && !refiningAi) {
@@ -248,6 +253,28 @@ export function ItemFormModal({
     setAiImageUrls((prev) => prev.filter((_, i) => i !== slotIdx));
   };
 
+  const syncAiBows = (bows: number) => {
+    setAiStatus((prev) => (prev ? { ...prev, user_bows: bows } : prev));
+    if (user && user.bows !== bows) {
+      setUser({ ...user, bows });
+    }
+  };
+
+  const handleAiUnrecognized = (failure: AiIdentifyFailure) => {
+    // 没认出时不保留任何猜测结果/候选，也不改动表单里已填写的内容
+    setAiResponse(null);
+    setAiFailure(failure.error || '搜索失败：未能确认具体款式，本次未消耗蝴蝶结。');
+    setAiRefine(
+      failure.refineToken
+        ? { token: failure.refineToken, freeRetriesLeft: failure.freeRetriesLeft ?? 0 }
+        : null,
+    );
+    syncAiBows(failure.bows);
+  };
+
+  const isUnrecognizedError = (err: unknown): err is ApiError & { data: AiIdentifyFailure } =>
+    err instanceof ApiError && err.code === 'AI_NOT_RECOGNIZED';
+
   const handleIdentifyAi = async (e: FormEvent) => {
     e.preventDefault();
     if (!aiQuery.trim() && aiImageUrls.length === 0) {
@@ -256,19 +283,29 @@ export function ItemFormModal({
     }
     setIdentifyingAi(true);
     setError('');
+    setAiFailure(null);
+    setAiResponse(null);
+    setAiRefine(null);
     try {
       const res = await api.identifyDressWithAi({
         query: aiQuery.trim() || undefined,
         imageUrls: aiImageUrls.length > 0 ? aiImageUrls : undefined,
       });
       setAiResponse(res);
+      setAiFailure(null);
+      setAiRefine(
+        res.refineToken
+          ? { token: res.refineToken, freeRetriesLeft: res.freeRetriesLeft ?? 0 }
+          : null,
+      );
       setAiFeedback('');
-      setAiStatus((prev) => (prev ? { ...prev, user_bows: res.bows } : prev));
-      if (user && user.bows !== res.bows) {
-        setUser({ ...user, bows: res.bows });
-      }
+      syncAiBows(res.bows);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'AI 识别失败');
+      if (isUnrecognizedError(err)) {
+        handleAiUnrecognized(err.data);
+      } else {
+        setError(err instanceof Error ? err.message : 'AI 识别失败');
+      }
     } finally {
       setIdentifyingAi(false);
     }
@@ -276,24 +313,32 @@ export function ItemFormModal({
 
   const handleRefineAi = async (e: FormEvent) => {
     e.preventDefault();
-    if (!aiResponse || !aiFeedback.trim()) return;
+    if (!aiRefine || !aiFeedback.trim()) return;
     setRefiningAi(true);
     setError('');
+    setAiFailure(null);
     try {
       const res = await api.identifyDressWithAi({
         query: aiQuery.trim() || undefined,
         imageUrls: aiImageUrls.length > 0 ? aiImageUrls : undefined,
-        refineToken: aiResponse.refineToken || undefined,
+        refineToken: aiRefine.token,
         feedback: aiFeedback.trim(),
       });
       setAiResponse(res);
+      setAiFailure(null);
+      setAiRefine(
+        res.refineToken
+          ? { token: res.refineToken, freeRetriesLeft: res.freeRetriesLeft ?? 0 }
+          : null,
+      );
       setAiFeedback('');
-      setAiStatus((prev) => (prev ? { ...prev, user_bows: res.bows } : prev));
-      if (user && user.bows !== res.bows) {
-        setUser({ ...user, bows: res.bows });
-      }
+      syncAiBows(res.bows);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '重搜失败');
+      if (isUnrecognizedError(err)) {
+        handleAiUnrecognized(err.data);
+      } else {
+        setError(err instanceof Error ? err.message : '重搜失败');
+      }
     } finally {
       setRefiningAi(false);
     }
@@ -425,6 +470,35 @@ export function ItemFormModal({
       setSaving(false);
     }
   };
+
+  const renderAiRefineForm = () => (
+    <form
+      onSubmit={handleRefineAi}
+      className="pt-2.5 border-t border-[var(--border-lace)]/70 flex items-center gap-2"
+    >
+      <input
+        type="text"
+        value={aiFeedback}
+        onChange={(e) => setAiFeedback(e.target.value)}
+        placeholder="认错了？补充线索重搜（如：是国牌仲夏物语）"
+        disabled={refiningAi || identifyingAi}
+        className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-[var(--border-lace)] bg-[var(--surface-soft)] text-xs focus:outline-none focus:border-[var(--accent)]"
+      />
+      <button
+        type="submit"
+        disabled={refiningAi || identifyingAi || !aiFeedback.trim()}
+        className="btn-soft px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+      >
+        {refiningAi
+          ? '重搜中...'
+          : (aiRefine?.freeRetriesLeft ?? 0) > 0
+            ? '免费重搜 1 次'
+            : aiStatus?.is_admin_exempt || aiStatus?.bow_cost === 0
+              ? '补充重搜'
+              : `重搜 (${aiStatus?.bow_cost ?? 1})`}
+      </button>
+    </form>
+  );
 
   return (
     <div
@@ -772,6 +846,32 @@ export function ItemFormModal({
                     </div>
                   )}
 
+                  {aiFailure && (
+                    <div
+                      role="alert"
+                      className="p-4 rounded-2xl bg-[#FFF7F3] border border-[#F3C6C6] space-y-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        <span className="w-9 h-9 rounded-full bg-[#FFE9EC] text-[#B83B5E] flex items-center justify-center shrink-0">
+                          <SearchX className="w-5 h-5" />
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <h3 className="font-display text-lg font-bold text-[#B83B5E]">搜索失败</h3>
+                          <p className="text-xs sm:text-sm text-[var(--ink)] leading-relaxed">
+                            {aiFailure}
+                          </p>
+                          <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
+                            已填写的表单内容没有改动，也没有可填入的识别结果。
+                            {(aiRefine?.freeRetriesLeft ?? 0) > 0
+                              ? `免费重搜机会仍保留 ${aiRefine?.freeRetriesLeft} 次。`
+                              : ''}
+                          </p>
+                        </div>
+                      </div>
+                      {aiRefine && renderAiRefineForm()}
+                    </div>
+                  )}
+
                   {aiResponse && (
                     <div className="space-y-3">
                       <div className="p-4 rounded-2xl bg-white border-2 border-[var(--gold)]/70 space-y-3">
@@ -867,32 +967,7 @@ export function ItemFormModal({
                           </button>
                         </div>
 
-                        <form
-                          onSubmit={handleRefineAi}
-                          className="pt-2.5 border-t border-[var(--border-lace)]/70 flex items-center gap-2"
-                        >
-                          <input
-                            type="text"
-                            value={aiFeedback}
-                            onChange={(e) => setAiFeedback(e.target.value)}
-                            placeholder="认错了？补充线索重搜（如：是国牌仲夏物语）"
-                            disabled={refiningAi || identifyingAi}
-                            className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-[var(--border-lace)] bg-[var(--surface-soft)] text-xs focus:outline-none focus:border-[var(--accent)]"
-                          />
-                          <button
-                            type="submit"
-                            disabled={refiningAi || identifyingAi || !aiFeedback.trim()}
-                            className="btn-soft px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
-                          >
-                            {refiningAi
-                              ? '重搜中...'
-                              : (aiResponse.freeRetriesLeft ?? 0) > 0
-                                ? '免费重搜 1 次'
-                                : aiStatus?.is_admin_exempt || aiStatus?.bow_cost === 0
-                                  ? '补充重搜'
-                                  : `重搜 (${aiStatus?.bow_cost ?? 1})`}
-                          </button>
-                        </form>
+                        {aiRefine && renderAiRefineForm()}
                       </div>
 
                       {aiResponse.candidates && aiResponse.candidates.length > 0 ? (

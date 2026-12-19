@@ -8,6 +8,8 @@ import {
   extractDreamvsSearchCandidates,
   extractStoreSearchCandidates,
   extractStoreSearchProductUrls,
+  isReliableAiIdentification,
+  parseAiJsonResponse,
   selectOfficialImageSources,
 } from '../dist/server/ai.js';
 import { createApp } from '../dist/server/app.js';
@@ -644,6 +646,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   // 15. AI identification & admin AI settings (mock OpenAI-compatible 2-stage VLM server)
   process.env.LOVELO_DISABLE_LOLIBRARY_LOOKUP = '1';
   let mockFail = false;
+  let mockUnrecognized = false;
   let mockHits = 0;
   let lastSawImageUrl = false;
   let lastStage1ImageCount = 0;
@@ -672,11 +675,40 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
           ? String(userMsg.content[0]?.text || '')
           : String(userMsg?.content || '');
         const ids = [...promptText.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
-        const ranked = ids.map((id, idx) => ({
-          id,
-          matchLevel: idx === 0 ? 'exact' : 'unrelated',
-          matchScore: idx === 0 ? 92 : 12,
-        }));
+        const ranked = mockUnrecognized
+          ? ids.map((id, idx) => ({
+              id,
+              matchLevel: idx === 0 ? 'similar' : 'unrelated',
+              matchScore: idx === 0 ? 52 : 10,
+            }))
+          : ids.map((id, idx) => ({
+              id,
+              matchLevel: idx === 0 ? 'exact' : 'unrelated',
+              matchScore: idx === 0 ? 92 : 12,
+            }));
+        const final = mockUnrecognized
+          ? {
+              name: '粉色碎花泡泡袖方领连衣裙 OP',
+              brand: '',
+              category: 'OP',
+              color: '樱花粉',
+              style_tag: '甜系',
+              reference_price: null,
+              confidence: 'medium',
+              recognized: false,
+              notes: '',
+            }
+          : {
+              name: '草莓鲜奶油蛋糕 JSK',
+              brand: 'Angelic Pretty',
+              category: 'JSK',
+              color: '樱花粉',
+              style_tag: '甜系',
+              reference_price: 1880,
+              confidence: 'high',
+              recognized: true,
+              notes: '奶油蛋糕甜系柄图款',
+            };
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(
           JSON.stringify({
@@ -685,16 +717,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
                 message: {
                   content: JSON.stringify({
                     ranked,
-                    final: {
-                      name: '草莓鲜奶油蛋糕 JSK',
-                      brand: 'Angelic Pretty',
-                      category: 'JSK',
-                      color: '樱花粉',
-                      style_tag: '甜系',
-                      reference_price: 1880,
-                      confidence: 'high',
-                      notes: '奶油蛋糕甜系柄图款',
-                    },
+                    final,
                   }),
                 },
               },
@@ -719,6 +742,33 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
         lastSawImageUrl = false;
         lastStage1ImageCount = 0;
       }
+      const stage1Content = mockUnrecognized
+        ? {
+            name: '粉色碎花泡泡袖方领连衣裙 OP',
+            brand: '',
+            category: 'OP',
+            color: '樱花粉',
+            style_tag: '甜系',
+            reference_price: null,
+            confidence: 'low',
+            recognized: false,
+            visual_features: '粉色碎花、泡泡袖、方领',
+            notes: '',
+            search_keywords: ['粉色 泡泡袖 连衣裙'],
+          }
+        : {
+            name: '草莓鲜奶油蛋糕 JSK',
+            brand: 'Angelic Pretty',
+            category: 'JSK',
+            color: '樱花粉',
+            style_tag: '甜系',
+            reference_price: 1880,
+            confidence: 'medium',
+            recognized: false,
+            visual_features: '草莓蛋糕印花',
+            notes: '',
+            search_keywords: ['Strawberry Whip Cream JSK', 'Angelic Pretty'],
+          };
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(
         JSON.stringify({
@@ -726,16 +776,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
             {
               message: {
                 content: JSON.stringify({
-                  name: '草莓鲜奶油蛋糕 JSK',
-                  brand: 'Angelic Pretty',
-                  category: 'JSK',
-                  color: '樱花粉',
-                  style_tag: '甜系',
-                  reference_price: 1880,
-                  confidence: 'medium',
-                  visual_features: '草莓蛋糕印花',
-                  notes: '',
-                  search_keywords: ['Strawberry Whip Cream JSK', 'Angelic Pretty'],
+                  ...stage1Content,
                 }),
               },
             },
@@ -752,6 +793,69 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
     delete process.env.LOVELO_DISABLE_LOLIBRARY_LOOKUP;
     mockServer.close();
   });
+
+  // Recognition evidence matrix: only reliable matches count as success
+  const weakParsed = {
+    name: '粉色碎花泡泡袖方领连衣裙 OP',
+    confidence: 'medium',
+    recognized: false,
+  };
+  assert.equal(
+    isReliableAiIdentification({ parsed: weakParsed, candidates: [{ matchLevel: 'exact' }] }),
+    true,
+  );
+  assert.equal(
+    isReliableAiIdentification({
+      parsed: { name: '草莓鲜奶油蛋糕 JSK', confidence: 'high', recognized: true },
+    }),
+    true,
+  );
+  assert.equal(
+    isReliableAiIdentification({
+      parsed: { name: '草莓鲜奶油蛋糕 JSK', confidence: 'high', recognized: false },
+    }),
+    false,
+  );
+  assert.equal(
+    isReliableAiIdentification({
+      parsed: weakParsed,
+      candidates: [{ matchLevel: 'similar' }, { matchLevel: 'unrelated' }],
+      matchedCatalog: [{ name: '草莓鲜奶油蛋糕 JSK' }],
+    }),
+    false,
+  );
+  assert.equal(
+    isReliableAiIdentification({
+      parsed: { name: '草莓鲜奶油蛋糕 JSK', confidence: 'medium', recognized: false },
+      matchedCatalog: [{ name: '草莓鲜奶油蛋糕 JSK' }],
+    }),
+    true,
+  );
+  assert.equal(
+    isReliableAiIdentification({
+      parsed: { name: '蕾丝', confidence: 'medium', recognized: false },
+      matchedCatalog: [{ name: '草莓鲜奶油蛋糕 JSK' }],
+    }),
+    false,
+  );
+  const parsedNoName = parseAiJsonResponse(
+    JSON.stringify({
+      recognized: false,
+      name: '',
+      brand: '',
+      category: 'OP',
+      color: '樱花粉',
+      style_tag: '甜系',
+      confidence: 'low',
+      search_keywords: ['粉色 泡泡袖 连衣裙'],
+    }),
+  );
+  assert.equal(parsedNoName.recognized, false);
+  assert.equal(parsedNoName.name, '');
+  const parsedLegacyHigh = parseAiJsonResponse(
+    JSON.stringify({ name: '某款 JSK', confidence: 'high' }),
+  );
+  assert.equal(parsedLegacyHigh.recognized, true);
 
   // Fresh non-admin user with 0 bows for AI tests
   const hana = createCookieClient(baseUrl);
@@ -826,6 +930,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
     body: JSON.stringify({ query: '草莓鲜奶油蛋糕' }),
   });
   assert.equal(aiNameRes.status, 200);
+  assert.equal(aiNameRes.json.recognized, true);
   assert.equal(aiNameRes.json.result.name, '草莓鲜奶油蛋糕 JSK');
   assert.equal(aiNameRes.json.result.brand, 'Angelic Pretty');
   assert.equal(aiNameRes.json.result.category, 'JSK');
@@ -883,6 +988,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
     body: JSON.stringify({ query: '草莓鲜奶油蛋糕', imageUrls: [uploadedUrl, uploadedUrl2] }),
   });
   assert.equal(dualRes.status, 200);
+  assert.equal(dualRes.json.recognized, true);
   assert.equal(lastStage1ImageCount, 2);
   assert.equal(lastStage2SawCandidates, true);
   assert.equal(dualRes.json.result.confidence, 'high');
@@ -915,6 +1021,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
     }),
   });
   assert.equal(freeRetryRes.status, 200);
+  assert.equal(freeRetryRes.json.recognized, true);
   assert.equal(lastStage1SawFeedback, true);
   assert.equal(freeRetryRes.json.bowsCharged, 0);
   assert.equal(freeRetryRes.json.freeRetriesLeft, 0);
@@ -930,6 +1037,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
     }),
   });
   assert.equal(paidRetryRes.status, 200);
+  assert.equal(paidRetryRes.json.recognized, true);
   assert.equal(paidRetryRes.json.bowsCharged, 1);
   assert.equal(paidRetryRes.json.bows, 0);
 
@@ -979,9 +1087,127 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
     body: JSON.stringify({ query: '草莓鲜奶油蛋糕' }),
   });
   assert.equal(demoAiRes.status, 200);
+  assert.equal(demoAiRes.json.recognized, true);
   assert.equal(demoAiRes.json.bowsCharged, 0);
   const demoAfter = await demo('/api/auth/me');
   assert.equal(demoAfter.json.user.bows, demoBefore.json.user.bows);
+
+  // Unrecognized result: structured failure, no fabricated fields/candidates, no charge or ledger entry
+  const aiIdentifyTxCount = (txRes) =>
+    txRes.json.transactions.filter((tx) => tx.reason === 'ai_identify').length;
+  const hanaTxBeforeUnrec = await hana('/api/bows/transactions');
+  const hanaTxCountBeforeUnrec = aiIdentifyTxCount(hanaTxBeforeUnrec);
+  const hanaBeforeUnrec = await hana('/api/auth/me');
+  mockUnrecognized = true;
+  const unrecRes = await hana('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({ query: '草莓', imageUrls: [uploadedUrl] }),
+  });
+  assert.equal(unrecRes.status, 422);
+  assert.equal(unrecRes.json.recognized, false);
+  assert.equal(unrecRes.json.code, 'AI_NOT_RECOGNIZED');
+  assert.match(unrecRes.json.error, /搜索失败/);
+  assert.match(unrecRes.json.error, /未消耗蝴蝶结/);
+  assert.equal('result' in unrecRes.json, false);
+  assert.equal('candidates' in unrecRes.json, false);
+  assert.equal('matchedCatalog' in unrecRes.json, false);
+  assert.equal(unrecRes.json.bowsCharged, 0);
+  assert.equal(unrecRes.json.bows, hanaBeforeUnrec.json.user.bows);
+  assert.equal(unrecRes.json.freeRetriesLeft, 0);
+  assert.equal(unrecRes.json.refineToken, undefined);
+  const hanaAfterUnrec = await hana('/api/auth/me');
+  assert.equal(hanaAfterUnrec.json.user.bows, hanaBeforeUnrec.json.user.bows);
+  const hanaTxAfterUnrec = await hana('/api/bows/transactions');
+  assert.equal(aiIdentifyTxCount(hanaTxAfterUnrec), hanaTxCountBeforeUnrec);
+
+  // Admin failure follows the same recognition rule without any balance change
+  const demoBeforeUnrec = await demo('/api/auth/me');
+  const demoUnrecRes = await demo('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({ query: '草莓', imageUrls: [uploadedUrl] }),
+  });
+  assert.equal(demoUnrecRes.status, 422);
+  assert.equal(demoUnrecRes.json.code, 'AI_NOT_RECOGNIZED');
+  assert.equal(demoUnrecRes.json.bowsCharged, 0);
+  const demoAfterUnrec = await demo('/api/auth/me');
+  assert.equal(demoAfterUnrec.json.user.bows, demoBeforeUnrec.json.user.bows);
+
+  // A failed free retry must not consume the free retry; the same token can still retry for free.
+  mockUnrecognized = false;
+  const freshOk = await hana('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({ query: '草莓鲜奶油蛋糕', imageUrls: [uploadedUrl] }),
+  });
+  assert.equal(freshOk.status, 200);
+  assert.equal(freshOk.json.recognized, true);
+  assert.equal(freshOk.json.bowsCharged, 1);
+  assert.equal(freshOk.json.bows, 0);
+  assert.equal(freshOk.json.freeRetriesLeft, 1);
+  const freshToken = freshOk.json.refineToken;
+  assert.ok(freshToken);
+
+  mockUnrecognized = true;
+  const freeRetryFail = await hana('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({
+      query: '草莓',
+      imageUrls: [uploadedUrl],
+      refineToken: freshToken,
+      feedback: '再帮我找找看',
+    }),
+  });
+  assert.equal(freeRetryFail.status, 422);
+  assert.equal(freeRetryFail.json.code, 'AI_NOT_RECOGNIZED');
+  assert.equal(freeRetryFail.json.bowsCharged, 0);
+  assert.equal(freeRetryFail.json.bows, 0);
+  assert.equal(freeRetryFail.json.freeRetriesLeft, 1);
+  assert.equal(freeRetryFail.json.refineToken, freshToken);
+
+  mockUnrecognized = false;
+  const freeRetryStillFree = await hana('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({
+      query: '草莓鲜奶油蛋糕',
+      imageUrls: [uploadedUrl],
+      refineToken: freshToken,
+      feedback: '其实是草莓鲜奶油蛋糕',
+    }),
+  });
+  assert.equal(freeRetryStillFree.status, 200);
+  assert.equal(freeRetryStillFree.json.recognized, true);
+  assert.equal(freeRetryStillFree.json.bowsCharged, 0);
+  assert.equal(freeRetryStillFree.json.bows, 0);
+  assert.equal(freeRetryStillFree.json.freeRetriesLeft, 0);
+  assert.equal(freeRetryStillFree.json.refineToken, freshToken);
+
+  // A failed paid retry must not deduct bows or add a transaction.
+  const grantPaidFailure = await demo(`/api/admin/users/${hanaId}/bows`, {
+    method: 'POST',
+    body: JSON.stringify({ delta: 1, note: '付费重搜失败不扣费测试' }),
+  });
+  assert.equal(grantPaidFailure.status, 200);
+  const hanaTxBeforePaidFail = await hana('/api/bows/transactions');
+  const hanaTxCountBeforePaidFail = aiIdentifyTxCount(hanaTxBeforePaidFail);
+  mockUnrecognized = true;
+  const paidRetryFail = await hana('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({
+      query: '草莓',
+      imageUrls: [uploadedUrl],
+      refineToken: freshToken,
+      feedback: '再核对一次',
+    }),
+  });
+  assert.equal(paidRetryFail.status, 422);
+  assert.equal(paidRetryFail.json.code, 'AI_NOT_RECOGNIZED');
+  assert.equal(paidRetryFail.json.bowsCharged, 0);
+  assert.equal(paidRetryFail.json.bows, 1);
+  assert.equal(paidRetryFail.json.freeRetriesLeft, 0);
+  const hanaAfterPaidFail = await hana('/api/auth/me');
+  assert.equal(hanaAfterPaidFail.json.user.bows, 1);
+  const hanaTxAfterPaidFail = await hana('/api/bows/transactions');
+  assert.equal(aiIdentifyTxCount(hanaTxAfterPaidFail), hanaTxCountBeforePaidFail);
+  mockUnrecognized = false;
 
   // 16. Official store URL validation & HTML/JSON parsers (Liz Lisa, Ank Rouge, DearMyLove, MA*RS)
   assert.ok(validateLolibraryItemUrl('https://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/461-6370-0'));

@@ -10,6 +10,7 @@ import {
   getAiSettings,
   getValidRefineSession,
   identifyDressWithAi,
+  isReliableAiIdentification,
   maskApiKey,
   rerankAndSynthesizeWithAi,
   saveAiSettings,
@@ -430,6 +431,27 @@ export function createAiRouter(db: Db, uploadsDir: string) {
       }));
     }
 
+    const recognized = isReliableAiIdentification({
+      parsed: finalParsed,
+      candidates: finalCandidates,
+      matchedCatalog: matched.map((m) => m.item),
+      query: [query, feedback].filter(Boolean).join(' '),
+    });
+    if (!recognized) {
+      res.status(422).json({
+        recognized: false,
+        code: 'AI_NOT_RECOGNIZED',
+        error:
+          '搜索失败：未能确认具体款式，本次未消耗蝴蝶结。可以补充品牌、款名或上传更清晰的领标/细节图后再试。',
+        bows: currentBows,
+        bowsCharged: 0,
+        ...(validSession
+          ? { refineToken: validSession.token, freeRetriesLeft: Number(validSession.free_retries_left) }
+          : { freeRetriesLeft: 0 }),
+      });
+      return;
+    }
+
     let resultImages: string[] = [];
     if (uploadedImages.length > 0) {
       resultImages = [...uploadedImages];
@@ -445,7 +467,7 @@ export function createAiRouter(db: Db, uploadsDir: string) {
     }
 
     const topStoreCand = finalCandidates.find(
-      (c) => !c.catalogId && Boolean(c.url),
+      (c) => !c.catalogId && Boolean(c.url) && c.matchLevel === 'exact',
     );
     const officialMatch = topStoreCand
       ? {
@@ -510,6 +532,7 @@ export function createAiRouter(db: Db, uploadsDir: string) {
     if (matched.length > 0) usedSources.push('公共图鉴');
 
     res.json({
+      recognized: true,
       result: {
         name: finalParsed.name,
         brand: finalParsed.brand,

@@ -108,6 +108,8 @@ export interface AiSettings {
 }
 
 export interface AiIdentifyParsed {
+  /** 是否真正认出了具体款式；false 时 name 仅作为内部检索用的外观描述，不会展示给用户 */
+  recognized: boolean;
   name: string;
   brand: string;
   category: string;
@@ -380,8 +382,11 @@ export function parseAiJsonResponse(rawText: string): AiIdentifyParsed {
     throw new Error('AI 返回数据解析失败，请重试');
   }
 
+  const confidence = normalizeConfidence(parsed.confidence);
+  const explicitRecognized = typeof parsed.recognized === 'boolean' ? parsed.recognized : null;
+  const recognized = explicitRecognized ?? confidence === 'high';
   const name = typeof parsed.name === 'string' ? parsed.name.trim().slice(0, 80) : '';
-  if (!name) {
+  if (!name && explicitRecognized !== false) {
     throw new Error('AI 未能识别出单品名称，请补充更多名称或上传更清晰的正面照片');
   }
   const brand = typeof parsed.brand === 'string' ? parsed.brand.trim().slice(0, 60) : '';
@@ -404,12 +409,12 @@ export function parseAiJsonResponse(rawText: string): AiIdentifyParsed {
     .filter(Boolean)
     .slice(0, 4);
 
-  const confidence = normalizeConfidence(parsed.confidence);
   const visual_features =
     typeof parsed.visual_features === 'string' ? parsed.visual_features.trim().slice(0, 180) : '';
   const notes = typeof parsed.notes === 'string' ? parsed.notes.trim().slice(0, 200) : '';
 
   return {
+    recognized,
     name,
     brand,
     category,
@@ -421,6 +426,44 @@ export function parseAiJsonResponse(rawText: string): AiIdentifyParsed {
     visual_features,
     notes,
   };
+}
+
+function normalizeComparableName(raw: string): string {
+  return raw.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+}
+
+/**
+ * 只有拿到可靠证据才算识别成功：
+ * 1) 视觉重排给出了 exact 同款候选；
+ * 2) 用户查询或模型确认的具体款名与公共图鉴款名完整互相包含（至少 4 个字符）；
+ * 3) 模型明确 recognized=true 且以 high confidence 确认了具体款名。
+ */
+export function isReliableAiIdentification(input: {
+  parsed: Pick<AiIdentifyParsed, 'name' | 'confidence' | 'recognized'>;
+  candidates?: Array<{ matchLevel: string }>;
+  matchedCatalog?: Array<{ name: string }>;
+  query?: string;
+}): boolean {
+  if ((input.candidates || []).some((c) => c.matchLevel === 'exact')) return true;
+
+  const terms = [input.query || '', input.parsed.name || '']
+    .map(normalizeComparableName)
+    .filter((term) => term.length >= 4);
+  if (terms.length > 0) {
+    for (const item of input.matchedCatalog || []) {
+      const catalogName = normalizeComparableName(item.name || '');
+      if (catalogName.length < 4) continue;
+      if (terms.some((term) => catalogName.includes(term) || term.includes(catalogName))) {
+        return true;
+      }
+    }
+  }
+
+  return Boolean(
+    input.parsed.recognized &&
+      input.parsed.confidence === 'high' &&
+      input.parsed.name.trim(),
+  );
 }
 
 export async function identifyDressWithAi(
@@ -443,7 +486,7 @@ export async function identifyDressWithAi(
     '识别原则：',
     '1. 优先读取图中的领标、洗水标、吊牌文字、商品水印或店铺名；有明确文字线索时直接锁定对应品牌与系列。',
     '2. 准确区分传统日牌 Lolita（高腰印花/蕾丝茶会风）、日系量产系/地雷系/亚文化（Setup两件套/荷叶边领结/珍珠扣/卫衣/夹克）以及国牌原创（仲夏物语/梗豆物语/甜心糖果屋/南鹿鸣等）。切勿把国牌或量产系款式硬猜成 AP 或 Baby。',
-    '3. 若能明确确认具体款名则给出官方/常用全称并设 confidence="high"；若只能辨别特征与大致风格而无法确定精确款名，请严禁瞎编款名，改为输出「准确视觉特征 + 型制」（例如 "黑粉双排扣荷叶边蝴蝶结短款连衣裙 OP"），并将 confidence 设为 "low" 或 "medium"，品牌无法确认时留空 ""。',
+    '3. 只有能明确确认某件真实存在的具体款式时，才设 recognized=true 并给出官方/常用全称、confidence="high"。若只能辨别特征与大致风格而无法确定精确款名，必须设 recognized=false，严禁瞎编官方款名、品牌或价格：此时 name 只允许填写「准确视觉特征 + 型制」作为内部检索工作名（例如 "黑粉双排扣荷叶边蝴蝶结短款连衣裙 OP"，不会展示给用户），confidence 设为 "low" 或 "medium"，品牌无法确认时留空 ""，reference_price 必须为 null。',
     '4. 两件套/Setup 优先归为 SET，吊带半裙/背带半裙归为 SK，连衣裙归为 OP（传统高腰带拉链大裙摆背带裙归为 JSK），衬衫/卫衣/针织外套归为 BLOUSE。',
     'JSON 字段定义：',
     '- "name": 字符串，单品名称（最多60字）。',
@@ -453,6 +496,7 @@ export async function identifyDressWithAi(
     `- "style_tag": 字符串，必须严格从以下枚举中选一个：${ALLOWED_STYLES.join(' / ')}。`,
     '- "reference_price": 数字或 null。参考人民币入手价/发售价（只填大致公认价格的数字，不带货币符号；不确定时必须填 null，不要乱猜）。',
     '- "confidence": 字符串，必须为 "high" | "medium" | "low" 之一。',
+    '- "recognized": 布尔值。确认了具体真实款式才为 true；只是外观特征描述、无法确定具体是哪一款时必须为 false。',
     '- "visual_features": 字符串，简述1句衣服关键视觉要素（领型、柄图、蝴蝶结位置、袖型、材质等，供后续图库比对）。',
     '- "notes": 字符串，精简单品备注（如柄图主题/发售年份/领标文字，无法判断留空 ""）。',
     '- "search_keywords": 字符串数组（最多4个）。传统日牌给英文官方关键词（供 Lolibrary 检索）；日系量产/地雷品牌（Liz Lisa、梦展望/DearMyLove、REFLEM、DimMoire、GALFY、TRAVAS TOKYO、KRY、MA*RS）优先给日文片假名/汉字或官方短款名（如 "セットアップ"、"パーカー"、"ワンピース"）；国牌给中文官方店名/款名。',
@@ -1319,14 +1363,14 @@ export async function rerankAndSynthesizeWithAi(
     '你是 Lolita 与日系/国牌服饰的视觉查重与图鉴校对专家。请对照【用户原图】与【候选同款列表及候选图】，严格只输出一个 JSON 对象（不要 Markdown 解释）。',
     '任务要求：',
     '1. 逐一判断每个候选商品是否与用户服饰为同一款（exact：同款/同系列不同配色，75~100分）、相似款（similar：同品牌类似版型或相近元素，40~74分）、或无关款式（unrelated：明显不是同一件衣服，0~39分，例如用户穿黑色地雷系而候选是白色甜美款则必须判为 unrelated）。',
-    '2. 若有 exact 匹配候选，请优先采用该真实商品的准确官方款名、品牌、品类、风格校准 final 字段，并将 final.confidence 设为 "high"；若全都是 similar 或无确切匹配，请保留准确的特征描述，严禁张冠李戴。',
+    '2. 若有 exact 匹配候选，请优先采用该真实商品的准确官方款名、品牌、品类、风格校准 final 字段，并将 final.confidence 设为 "high"、final.recognized 设为 true。若全都是 similar / unrelated 或无确切匹配，必须将 final.recognized 设为 false，final.confidence 设为 "low" 或 "medium"：final.name 只作为内部参考的外观描述，严禁冒充官方款名或张冠李戴。',
     'JSON 格式：',
     '{',
     '  "ranked": [{"id": "候选id", "matchLevel": "exact|similar|unrelated", "matchScore": 0到100整数}],',
     '  "final": {',
     '    "name": "...", "brand": "...", "category": "JSK|OP|SK|SET|BLOUSE|KC|PETTICOAT|SHOES|ACCESSORY",',
     '    "color": "...", "style_tag": "...", "reference_price": null或人民币数字,',
-    '    "confidence": "high|medium|low", "notes": "精简1句补充说明"',
+    '    "recognized": true或false, "confidence": "high|medium|low", "notes": "精简1句补充说明"',
     '  }',
     '}',
   ].join('\n');
@@ -1441,6 +1485,8 @@ export async function rerankAndSynthesizeWithAi(
         }
       }
       const confidence = f.confidence ? normalizeConfidence(f.confidence) : input.initialParsed.confidence;
+      const recognized =
+        typeof f.recognized === 'boolean' ? f.recognized : confidence === 'high';
       const notes =
         typeof f.notes === 'string' && f.notes.trim()
           ? f.notes.trim().slice(0, 200)
@@ -1455,6 +1501,7 @@ export async function rerankAndSynthesizeWithAi(
         style_tag,
         reference_price,
         confidence,
+        recognized,
         notes,
       };
     }
