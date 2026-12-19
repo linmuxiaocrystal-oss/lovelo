@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lovelo-shell-v32';
+const CACHE_NAME = 'lovelo-shell-v33';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

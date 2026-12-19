@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -431,7 +431,7 @@ export function CatalogPage() {
                 : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5'
             }
           >
-            {items.map((cat) => {
+            {items.map((cat, index) => {
               const isCompact3 = mobileCols === 3;
               const cover = cat.images[0] || '/demo-assets/strawberry-jsk.svg';
               return (
@@ -441,9 +441,10 @@ export function CatalogPage() {
                     setSelected(cat);
                     setSelectedPhotoIdx(0);
                   }}
-                  className={`dollhouse-card lace-card-interactive cursor-pointer flex flex-col ${
+                  className={`dollhouse-card lace-card-interactive card-stagger cursor-pointer flex flex-col ${
                     isCompact3 ? 'p-1.5 sm:p-3.5 rounded-[18px] sm:rounded-[26px]' : 'p-2.5 sm:p-3.5'
                   }`}
+                  style={{ '--stagger-i': Math.min(index, 8) } as CSSProperties}
                 >
                   <CornerFlourishes compact={isCompact3} />
                   <div

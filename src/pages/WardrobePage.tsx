@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Heart, Lock, Plus, Search, Sparkles } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
@@ -11,6 +11,7 @@ import { ItemQuickActionSheet } from '../components/ItemQuickActionSheet';
 import { Layout } from '../components/Layout';
 import { MobileColsToggle } from '../components/MobileColsToggle';
 import { useAuth } from '../context/AuthContext';
+import { useMotion } from '../context/MotionContext';
 import { api, type WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import {
@@ -30,11 +31,13 @@ const WARDROBE_PAGE_SIZE = 30;
 
 function WardrobeCard({
   item,
+  index,
   isCompact3,
   onOpen,
   onLongPress,
 }: {
   item: WardrobeItem;
+  index: number;
   isCompact3: boolean;
   onOpen: (item: WardrobeItem) => void;
   onLongPress: (item: WardrobeItem) => void;
@@ -53,10 +56,10 @@ function WardrobeCard({
         if (consumeClickIfLongPressed()) return;
         onOpen(item);
       }}
-      className={`dollhouse-card lace-card-interactive cursor-pointer flex flex-col select-none relative ${
+      className={`dollhouse-card lace-card-interactive card-stagger cursor-pointer flex flex-col select-none relative ${
         isCompact3 ? 'p-1.5 sm:p-3.5 rounded-[18px] sm:rounded-[26px]' : 'p-2.5 sm:p-3.5'
       } ${pressing ? 'longpress-card-pressing' : ''}`}
-      style={{ WebkitTouchCallout: 'none' }}
+      style={{ WebkitTouchCallout: 'none', '--stagger-i': Math.min(index, 8) } as CSSProperties}
     >
       <CornerFlourishes compact={isCompact3} />
       <div
@@ -153,6 +156,7 @@ function WardrobeCard({
 export function WardrobePage() {
   const { user } = useAuth();
   const { toast, confirm } = useFeedback();
+  const { celebrate } = useMotion();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [items, setItems] = useState<WardrobeItem[]>([]);
@@ -278,6 +282,7 @@ export function WardrobePage() {
       const res = await api.completeBalance(item.id);
       replaceLocalItem(res.item);
       setQuickItem(null);
+      celebrate();
       toast('已补尾款，转为已拥有');
     } catch (err) {
       toast(err instanceof Error ? err.message : '操作失败', 'error');
@@ -465,10 +470,11 @@ export function WardrobePage() {
                 : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5'
             }
           >
-            {filteredItems.slice(0, visibleCount).map((item) => (
+            {filteredItems.slice(0, visibleCount).map((item, index) => (
               <WardrobeCard
                 key={item.id}
                 item={item}
+                index={index}
                 isCompact3={mobileCols === 3}
                 onOpen={setSelectedItem}
                 onLongPress={setQuickItem}

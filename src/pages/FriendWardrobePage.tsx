@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Heart, Lock } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
@@ -162,15 +162,16 @@ export function FriendWardrobePage() {
                         : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5'
                     }
                   >
-                    {filteredItems.map((item) => {
+                    {filteredItems.map((item, index) => {
                       const isCompact3 = mobileCols === 3;
                       return (
                         <article
                           key={item.id}
                           onClick={() => setSelectedItem(item)}
-                          className={`dollhouse-card lace-card-interactive cursor-pointer flex flex-col ${
+                          className={`dollhouse-card lace-card-interactive card-stagger cursor-pointer flex flex-col ${
                             isCompact3 ? 'p-1.5 sm:p-3.5 rounded-[18px] sm:rounded-[26px]' : 'p-2.5 sm:p-3.5'
                           }`}
+                          style={{ '--stagger-i': Math.min(index, 8) } as CSSProperties}
                         >
                           <CornerFlourishes compact={isCompact3} />
                           <div

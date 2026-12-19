@@ -17,7 +17,9 @@ import { AutocompleteInput } from './AutocompleteInput';
 import { BowMark } from './BowMark';
 import { ImageLightbox } from './ImageLightbox';
 import { LaceDivider } from './LaceDivider';
+import { AiMagicWand } from './MotionEffects';
 import { useAuth } from '../context/AuthContext';
+import { useMotion } from '../context/MotionContext';
 import {
   api,
   type AiIdentifyCandidate,
@@ -61,6 +63,7 @@ export function ItemFormModal({
   onSaved,
 }: ItemFormModalProps) {
   const { user, setUser } = useAuth();
+  const { motionOn } = useMotion();
   const isEdit = Boolean(initialItem);
   const [entryMode, setEntryMode] = useState<EntryMode>('manual');
 
@@ -715,7 +718,11 @@ export function ItemFormModal({
                               }
                               className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
                             >
-                              <Sparkles className="w-3.5 h-3.5" />
+                              <Sparkles
+                                className={`w-3.5 h-3.5 ${
+                                  (identifyingAi || refiningAi) && motionOn ? 'ai-magic-twinkle' : ''
+                                }`}
+                              />
                               {identifyingAi ? AI_PROGRESS_STAGES[aiStageIdx].short + '中...' : '开始识别'}
                             </button>
                           </div>
@@ -725,9 +732,17 @@ export function ItemFormModal({
                   </form>
 
                   {(identifyingAi || refiningAi) && (
-                    <div className="px-4 py-3 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] space-y-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-hover)]">
-                        <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
+                    <div
+                      className={`px-4 py-3 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] space-y-2 ${
+                        motionOn ? 'ai-magic-panel' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 text-xs font-semibold text-[var(--accent-hover)]">
+                        {motionOn ? (
+                          <AiMagicWand />
+                        ) : (
+                          <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
+                        )}
                         <span>{AI_PROGRESS_STAGES[aiStageIdx].text}</span>
                       </div>
                       <div className="grid grid-cols-3 gap-1.5">
@@ -735,11 +750,13 @@ export function ItemFormModal({
                           <div key={stage.short} className="space-y-1">
                             <div
                               className={`h-1.5 rounded-full transition-colors ${
-                                idx < aiStageIdx
-                                  ? 'bg-[var(--accent)]'
-                                  : idx === aiStageIdx
-                                    ? 'bg-[var(--accent)]/70 animate-pulse'
-                                    : 'bg-white border border-[var(--border-lace)]'
+                              idx < aiStageIdx
+                                ? 'bg-[var(--accent)]'
+                                : idx === aiStageIdx
+                                  ? motionOn
+                                    ? 'ai-progress-current'
+                                    : 'bg-[var(--accent)]/70 animate-pulse'
+                                  : 'bg-white border border-[var(--border-lace)]'
                               }`}
                             />
                             <div

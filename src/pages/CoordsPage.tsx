@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { Calendar, ImagePlus, Lock, Plus, Trash2, X } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { useFeedback } from '../components/FeedbackProvider';
@@ -143,13 +143,17 @@ export function CoordsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {coords.map((coord) => {
+            {coords.map((coord, index) => {
               const cover =
                 coord.photos[0] ||
                 coord.items[0]?.thumbnail ||
                 '/demo-assets/coord-teaparty.svg';
               return (
-                <article key={coord.id} className="dollhouse-card flex flex-col">
+                <article
+                  key={coord.id}
+                  className="dollhouse-card card-stagger flex flex-col"
+                  style={{ '--stagger-i': Math.min(index, 8) } as CSSProperties}
+                >
                   <CornerFlourishes />
                   <div className="grid grid-cols-1 sm:grid-cols-5">
                     <button

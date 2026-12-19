@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import { AnnouncementModal } from './components/AnnouncementModal';
 import { FeedbackProvider } from './components/FeedbackProvider';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { MotionProvider } from './context/MotionContext';
 import { BASE_PATH } from './lib/config';
 import { initNativeShell, minimizeNativeApp } from './lib/native';
 import { AiSettingsAdminPage } from './pages/AiSettingsAdminPage';
@@ -66,7 +67,8 @@ function NativeBridge() {
 export function App() {
   return (
     <AuthProvider>
-      <FeedbackProvider>
+      <MotionProvider>
+        <FeedbackProvider>
         <BrowserRouter basename={BASE_PATH || '/'}>
         <NativeBridge />
         <AnnouncementModal />
@@ -206,7 +208,8 @@ export function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
-      </FeedbackProvider>
+        </FeedbackProvider>
+      </MotionProvider>
     </AuthProvider>
   );
 }

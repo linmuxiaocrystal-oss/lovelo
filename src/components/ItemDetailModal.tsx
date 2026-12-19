@@ -12,10 +12,12 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useMotion } from '../context/MotionContext';
 import { CornerFlourishes, PearlDivider } from './DollhouseDecor';
 import { useFeedback } from './FeedbackProvider';
 import { ImageLightbox } from './ImageLightbox';
 import { LaceDivider } from './LaceDivider';
+import { HeartBurst } from './MotionEffects';
 import { api, type ItemComment, type WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import { saveDataUrlImage } from '../lib/native';
@@ -48,6 +50,7 @@ export function ItemDetailModal({
 }: ItemDetailModalProps) {
   const { user } = useAuth();
   const { toast, confirm } = useFeedback();
+  const { motionOn, celebrate } = useMotion();
   const isOwner = Boolean(user && user.id === initialItem.user_id);
 
   const [item, setItem] = useState<WardrobeItem>(initialItem);
@@ -66,6 +69,7 @@ export function ItemDetailModal({
   const [generatingPoster, setGeneratingPoster] = useState(false);
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
   const [likePop, setLikePop] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
 
   useEffect(() => {
     setItem(initialItem);
@@ -97,9 +101,10 @@ export function ItemDetailModal({
       const updated = { ...item, liked_by_me: res.liked, like_count: res.like_count };
       setItem(updated);
       onUpdated?.(updated);
-      if (res.liked) {
+      if (res.liked && motionOn) {
         setLikePop(false);
         window.requestAnimationFrame(() => setLikePop(true));
+        setBurstKey((prev) => prev + 1);
       }
     } catch (err) {
       setNotice(err instanceof Error ? err.message : '操作失败');
@@ -142,6 +147,7 @@ export function ItemDetailModal({
       const res = await api.completeBalance(item.id);
       setItem(res.item);
       onUpdated?.(res.item);
+      celebrate();
       toast('已转为已拥有');
     } catch (err) {
       setNotice(err instanceof Error ? err.message : '操作失败');
@@ -276,7 +282,7 @@ export function ItemDetailModal({
               <button
                 type="button"
                 onClick={handleLike}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-semibold border cursor-pointer transition-all active:scale-95 ${
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-semibold border cursor-pointer transition-all active:scale-95 ${
                   item.liked_by_me
                     ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
                     : 'bg-[var(--surface-soft)] text-[var(--ink)] border-[var(--border-lace)] hover:bg-[var(--surface-blush)]'
@@ -287,6 +293,7 @@ export function ItemDetailModal({
                   onAnimationEnd={() => setLikePop(false)}
                 />
                 <span className="tabular-nums">{item.like_count}</span>
+                {motionOn && <HeartBurst key={burstKey} burstKey={burstKey} />}
               </button>
 
               <button

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BellRing, CheckCircle2 } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { Layout } from '../components/Layout';
+import { useMotion } from '../context/MotionContext';
 import { api, type StatsSummary } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import { CATEGORY_SHORT_MAP, COLOR_HEX_MAP } from '../lib/constants';
@@ -9,6 +10,7 @@ import { CATEGORY_SHORT_MAP, COLOR_HEX_MAP } from '../lib/constants';
 const CHART_COLORS = ['#D96B8A', '#E8A2B8', '#E4C0A2', '#9A6FD1', '#7EB5D6', '#8FC9B2', '#C98A3E', '#B79DA5'];
 
 export function LedgerPage() {
+  const { celebrate } = useMotion();
   const [stats, setStats] = useState<StatsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -31,6 +33,7 @@ export function LedgerPage() {
     setBusyId(itemId);
     try {
       await api.completeBalance(itemId);
+      celebrate();
       await loadStats();
     } finally {
       setBusyId(null);

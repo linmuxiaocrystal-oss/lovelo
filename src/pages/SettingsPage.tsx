@@ -1,18 +1,26 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ImagePlus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Sparkles, Trash2 } from 'lucide-react';
 import { AvatarCropModal } from '../components/AvatarCropModal';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { useFeedback } from '../components/FeedbackProvider';
 import { ImageLightbox } from '../components/ImageLightbox';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
+import { useMotion } from '../context/MotionContext';
 import { api } from '../lib/api';
 import { assetUrl } from '../lib/config';
 
 export function SettingsPage() {
   const { user, setUser } = useAuth();
   const { toast, confirm } = useFeedback();
+  const {
+    enabled: effectsEnabled,
+    setEnabled: setEffectsEnabled,
+    motionOn,
+    systemReducedMotion,
+    celebrate,
+  } = useMotion();
 
   const [nickname, setNickname] = useState(user?.nickname || '');
   const [bio, setBio] = useState(user?.bio || '');
@@ -106,6 +114,17 @@ export function SettingsPage() {
     const me = await api.me();
     setUser(me.user);
     toast(`已清理 ${res.removedItems} 件示例单品与 ${res.removedCoords} 条穿搭`);
+  };
+
+  const handleEffectsToggle = (next: boolean) => {
+    setEffectsEnabled(next);
+    if (!next) {
+      toast('已关闭浪漫动效', 'default');
+    } else if (systemReducedMotion) {
+      toast('已开启，但系统「减少动态效果」仍会暂停特效', 'default');
+    } else {
+      toast('已开启浪漫动效');
+    }
   };
 
   return (
@@ -241,6 +260,61 @@ export function SettingsPage() {
             </button>
           </div>
         </form>
+
+        <section className="lace-card p-5 sm:p-6 space-y-4 border-[#F2C7D4]">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-2xl bg-[var(--surface-blush)] border border-[var(--gold)]/70 text-[var(--accent)] flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-display text-lg font-bold text-[var(--ink)]">浪漫动效</h2>
+                <p className="text-xs text-[var(--ink-muted)] mt-0.5 leading-relaxed">
+                  飘落花瓣、卡片错落入场、点赞爱心迸发、补尾款庆祝彩带与 AI 魔法棒加载
+                </p>
+              </div>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label="浪漫动效"
+                checked={effectsEnabled}
+                onChange={(e) => handleEffectsToggle(e.target.checked)}
+                className="peer sr-only"
+              />
+              <span className="w-11 h-6 rounded-full bg-[#ead7dd] transition-colors peer-checked:bg-[var(--accent)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent)]/40 peer-focus-visible:ring-offset-2" />
+              <span
+                aria-hidden="true"
+                className={`absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${
+                  effectsEnabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </label>
+          </div>
+
+          {systemReducedMotion && (
+            <p className="text-xs text-[var(--ink-muted)] bg-[var(--surface-soft)] border border-[var(--border-lace)] rounded-xl px-3 py-2 leading-relaxed">
+              检测到系统开启了「减少动态效果」，浪漫特效将自动暂停；这是无障碍设置，关闭系统选项后即可生效。
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
+              开关立即生效，仅保存在当前设备。关闭后不影响正常的按压与弹窗反馈。
+            </p>
+            {motionOn && (
+              <button
+                type="button"
+                onClick={() => celebrate()}
+                className="btn-soft inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+                预览庆祝彩带
+              </button>
+            )}
+          </div>
+        </section>
 
         {user?.is_demo && (
           <section className="lace-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#F2C7D4]">
