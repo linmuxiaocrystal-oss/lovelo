@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Calendar, ImagePlus, Lock, Plus, Trash2, X } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
+import { useFeedback } from '../components/FeedbackProvider';
 import { ImageLightbox } from '../components/ImageLightbox';
 import { Layout } from '../components/Layout';
 import { api, type CoordEntry, type WardrobeItem } from '../lib/api';
@@ -8,6 +9,7 @@ import { assetUrl } from '../lib/config';
 import { compressImageFile } from '../lib/imageCompress';
 
 export function CoordsPage() {
+  const { toast, confirm } = useFeedback();
   const [coords, setCoords] = useState<CoordEntry[]>([]);
   const [wardrobeItems, setWardrobeItems] = useState<WardrobeItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,9 +94,16 @@ export function CoordsPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm('确定删除这条穿搭记录吗？')) return;
+    const ok = await confirm({
+      title: '删除穿搭记录？',
+      message: '删除后无法恢复',
+      confirmText: '确认删除',
+      danger: true,
+    });
+    if (!ok) return;
     await api.deleteCoord(id);
     setCoords((prev) => prev.filter((c) => c.id !== id));
+    toast('已删除穿搭记录', 'default');
   };
 
   return (
@@ -218,11 +227,11 @@ export function CoordsPage() {
       {/* Create Coord Modal */}
       {showCreate && (
         <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/35 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#3D242C]/35 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border border-[var(--border-lace)] shadow-2xl flex flex-col overflow-hidden">
+          <div className="bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border border-[var(--border-lace)] shadow-2xl flex flex-col overflow-hidden modal-sheet-anim">
             <div className="px-6 py-4 border-b border-[var(--border-lace)] bg-[var(--surface-soft)] flex items-center justify-between">
               <h2 className="font-display text-xl font-bold">记录新穿搭</h2>
               <button

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ImagePlus, Trash2 } from 'lucide-react';
 import { AvatarCropModal } from '../components/AvatarCropModal';
 import { CornerFlourishes } from '../components/DollhouseDecor';
+import { useFeedback } from '../components/FeedbackProvider';
 import { ImageLightbox } from '../components/ImageLightbox';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
@@ -11,6 +12,7 @@ import { assetUrl } from '../lib/config';
 
 export function SettingsPage() {
   const { user, setUser } = useAuth();
+  const { toast, confirm } = useFeedback();
 
   const [nickname, setNickname] = useState(user?.nickname || '');
   const [bio, setBio] = useState(user?.bio || '');
@@ -93,13 +95,17 @@ export function SettingsPage() {
   };
 
   const handleClearDemo = async () => {
-    if (!window.confirm('确定清空示例数据吗？你的真实记录不受影响。')) {
-      return;
-    }
+    const ok = await confirm({
+      title: '清空示例数据？',
+      message: '你的真实记录不受影响。',
+      confirmText: '确认清空',
+      danger: true,
+    });
+    if (!ok) return;
     const res = await api.clearDemo();
     const me = await api.me();
     setUser(me.user);
-    setNotice(`已清理 ${res.removedItems} 件示例单品与 ${res.removedCoords} 条示例穿搭`);
+    toast(`已清理 ${res.removedItems} 件示例单品与 ${res.removedCoords} 条穿搭`);
   };
 
   return (

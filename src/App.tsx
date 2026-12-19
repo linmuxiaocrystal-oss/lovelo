@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AnnouncementModal } from './components/AnnouncementModal';
+import { FeedbackProvider } from './components/FeedbackProvider';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { BASE_PATH } from './lib/config';
 import { initNativeShell, minimizeNativeApp } from './lib/native';
@@ -65,7 +66,8 @@ function NativeBridge() {
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter basename={BASE_PATH || '/'}>
+      <FeedbackProvider>
+        <BrowserRouter basename={BASE_PATH || '/'}>
         <NativeBridge />
         <AnnouncementModal />
         <Routes>
@@ -204,6 +206,7 @@ export function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      </FeedbackProvider>
     </AuthProvider>
   );
 }

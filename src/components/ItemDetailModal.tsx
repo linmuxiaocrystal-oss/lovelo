@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { CornerFlourishes, PearlDivider } from './DollhouseDecor';
+import { useFeedback } from './FeedbackProvider';
 import { ImageLightbox } from './ImageLightbox';
 import { LaceDivider } from './LaceDivider';
 import { api, type ItemComment, type WardrobeItem } from '../lib/api';
@@ -46,6 +47,7 @@ export function ItemDetailModal({
   onUpdated,
 }: ItemDetailModalProps) {
   const { user } = useAuth();
+  const { toast, confirm } = useFeedback();
   const isOwner = Boolean(user && user.id === initialItem.user_id);
 
   const [item, setItem] = useState<WardrobeItem>(initialItem);
@@ -63,6 +65,7 @@ export function ItemDetailModal({
   const [posterShowPrice, setPosterShowPrice] = useState(!initialItem.price_hidden);
   const [generatingPoster, setGeneratingPoster] = useState(false);
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
+  const [likePop, setLikePop] = useState(false);
 
   useEffect(() => {
     setItem(initialItem);
@@ -94,6 +97,10 @@ export function ItemDetailModal({
       const updated = { ...item, liked_by_me: res.liked, like_count: res.like_count };
       setItem(updated);
       onUpdated?.(updated);
+      if (res.liked) {
+        setLikePop(false);
+        window.requestAnimationFrame(() => setLikePop(true));
+      }
     } catch (err) {
       setNotice(err instanceof Error ? err.message : '操作失败');
     }
@@ -135,7 +142,7 @@ export function ItemDetailModal({
       const res = await api.completeBalance(item.id);
       setItem(res.item);
       onUpdated?.(res.item);
-      setNotice('已转为已拥有');
+      toast('已转为已拥有');
     } catch (err) {
       setNotice(err instanceof Error ? err.message : '操作失败');
     } finally {
@@ -151,7 +158,7 @@ export function ItemDetailModal({
     setBusy(true);
     try {
       await api.copyToWishlist(item.id);
-      setNotice('已加入心愿单');
+      toast('已加入心愿单');
     } catch (err) {
       setNotice(err instanceof Error ? err.message : '加入失败');
     } finally {
@@ -160,14 +167,21 @@ export function ItemDetailModal({
   };
 
   const handleDeleteItem = async () => {
-    if (!window.confirm(`确定要从衣橱中移除「${item.name}」吗？`)) return;
+    const ok = await confirm({
+      title: '移除单品？',
+      message: `确定要从衣橱中移除「${item.name}」吗？`,
+      confirmText: '确认移除',
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await api.deleteItem(item.id);
+      toast('已移除单品', 'default');
       onDeleted?.(item.id);
       onClose();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : '删除失败');
+      toast(err instanceof Error ? err.message : '删除失败', 'error');
       setBusy(false);
     }
   };
@@ -186,12 +200,12 @@ export function ItemDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
       role="dialog"
       aria-modal="true"
       aria-label={item.name}
     >
-      <div className="bg-white w-full sm:max-w-4xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative">
+      <div className="bg-white w-full sm:max-w-4xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative modal-sheet-anim">
         <CornerFlourishes />
         {/* Modal Header */}
         <div className="bg-[var(--surface-soft)]">
@@ -262,13 +276,16 @@ export function ItemDetailModal({
               <button
                 type="button"
                 onClick={handleLike}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-semibold border cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-semibold border cursor-pointer transition-all active:scale-95 ${
                   item.liked_by_me
                     ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
                     : 'bg-[var(--surface-soft)] text-[var(--ink)] border-[var(--border-lace)] hover:bg-[var(--surface-blush)]'
                 }`}
               >
-                <Heart className={`w-4 h-4 ${item.liked_by_me ? 'fill-current' : ''}`} />
+                <Heart
+                  className={`w-4 h-4 ${item.liked_by_me ? 'fill-current' : ''} ${likePop ? 'heart-pop' : ''}`}
+                  onAnimationEnd={() => setLikePop(false)}
+                />
                 <span className="tabular-nums">{item.like_count}</span>
               </button>
 

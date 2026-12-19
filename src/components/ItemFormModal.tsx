@@ -425,12 +425,12 @@ export function ItemFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#3D242C]/35 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#3D242C]/35 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
       role="dialog"
       aria-modal="true"
       aria-label={isEdit ? '编辑衣橱单品' : '记入新单品'}
     >
-      <div className="bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden">
+      <div className="bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden modal-sheet-anim">
         <div className="bg-[var(--surface-soft)]">
           <div className="px-6 py-4 flex items-center justify-between">
             <h2 className="font-display text-xl font-bold text-[var(--ink)]">

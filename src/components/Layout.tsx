@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowUp,
   BookHeart,
   Download,
   HeartHandshake,
@@ -47,6 +48,14 @@ export function Layout({
   const showPromo = shouldShowAppPromo();
   const [bannerDismissed, setBannerDismissed] = useState(() => isAppBannerDismissed());
   const [showDownloadModal, setShowDownloadModal] = useState(false);
+  const [showBackTop, setShowBackTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowBackTop(window.scrollY > 360);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const showAndroidHeaderBtn = showPromo && env === 'android';
   const showTopBanner = showPromo && env !== 'android' && !bannerDismissed;
@@ -185,8 +194,25 @@ export function Layout({
 
       {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-12">
-        {children}
+        <div key={location.pathname} className="page-enter">
+          {children}
+        </div>
       </main>
+
+      {/* Back To Top Floating Button */}
+      <button
+        type="button"
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        aria-label="回到顶部"
+        title="回到顶部"
+        className={`fixed left-4 md:left-auto md:right-6 bottom-20 md:bottom-8 z-30 w-10 h-10 rounded-full bg-white/95 border border-[var(--gold)] text-[var(--accent-hover)] shadow-md flex items-center justify-center cursor-pointer transition-all duration-200 active:scale-92 ${
+          showBackTop
+            ? 'opacity-100 translate-y-0 scale-100'
+            : 'opacity-0 translate-y-3 scale-90 pointer-events-none'
+        }`}
+      >
+        <ArrowUp className="w-4 h-4" />
+      </button>
 
       {/* Mobile Floating Add Button */}
       {location.pathname === '/' && (
@@ -205,7 +231,7 @@ export function Layout({
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/96 backdrop-blur-md border-t-2 border-[var(--gold)]/70 pb-[env(safe-area-inset-bottom)]"
         aria-label="移动端导航"
       >
-        <div className="grid grid-cols-5 h-15">
+        <div className="grid grid-cols-5 h-15 px-1.5 items-center">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
@@ -218,13 +244,25 @@ export function Layout({
                     isActive ||
                     (item.to === '/me' &&
                       (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
-                  return `flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-                    active ? 'text-[var(--accent-hover)] font-semibold' : 'text-[var(--ink-muted)]'
+                  return `nav-item-press flex flex-col items-center justify-center gap-0.5 py-1.5 mx-0.5 rounded-2xl text-xs font-medium ${
+                    active
+                      ? 'bg-[var(--surface-blush)] text-[var(--accent-hover)] font-semibold'
+                      : 'text-[var(--ink-muted)]'
                   }`;
                 }}
               >
-                <Icon className="w-5 h-5" />
-                <span>{item.label}</span>
+                {({ isActive }) => {
+                  const active =
+                    isActive ||
+                    (item.to === '/me' &&
+                      (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
+                  return (
+                    <>
+                      <Icon className={`w-5 h-5 transition-transform duration-150 ${active ? '-translate-y-0.5 scale-105' : ''}`} />
+                      <span>{item.label}</span>
+                    </>
+                  );
+                }}
               </NavLink>
             );
           })}

@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Globe, KeyRound, Sparkles, Trash2, Wifi } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
+import { useFeedback } from '../components/FeedbackProvider';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { api, type AiSettingsAdmin, type SearchEngineProvider } from '../lib/api';
 
 export function AiSettingsAdminPage() {
   const { user } = useAuth();
+  const { toast, confirm } = useFeedback();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -96,7 +98,13 @@ export function AiSettingsAdminPage() {
   };
 
   const handleClearKey = async () => {
-    if (!window.confirm('确定清除已保存的 API Key 吗？')) return;
+    const ok = await confirm({
+      title: '清除 API Key？',
+      message: '清除后需要重新填写才能使用 AI 识别。',
+      confirmText: '确认清除',
+      danger: true,
+    });
+    if (!ok) return;
     setSaving(true);
     setNotice('');
     setError('');
@@ -104,7 +112,7 @@ export function AiSettingsAdminPage() {
       const res = await api.adminUpdateAiSettings({ clear_api_key: true });
       applySettings(res.settings);
       setApiKeyInput('');
-      setNotice('已清除 API Key');
+      toast('已清除 API Key', 'default');
     } catch (err) {
       setError(err instanceof Error ? err.message : '操作失败');
     } finally {
@@ -131,7 +139,13 @@ export function AiSettingsAdminPage() {
   };
 
   const handleClearSearchKey = async () => {
-    if (!window.confirm('确定清除已保存的搜图 API Key 吗？')) return;
+    const ok = await confirm({
+      title: '清除搜图 API Key？',
+      message: '清除后将退回内置官网与图鉴比对。',
+      confirmText: '确认清除',
+      danger: true,
+    });
+    if (!ok) return;
     setSaving(true);
     setNotice('');
     setError('');
@@ -139,7 +153,7 @@ export function AiSettingsAdminPage() {
       const res = await api.adminUpdateAiSettings({ clear_search_api_key: true });
       applySettings(res.settings);
       setSearchApiKeyInput('');
-      setNotice('已清除搜图 API Key');
+      toast('已清除搜图 API Key', 'default');
     } catch (err) {
       setError(err instanceof Error ? err.message : '操作失败');
     } finally {

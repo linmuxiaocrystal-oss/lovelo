@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Heart, Lock, Plus, Search, Sparkles } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
+import { FadeImage } from '../components/FadeImage';
 import { ItemDetailModal } from '../components/ItemDetailModal';
 import { ItemFormModal } from '../components/ItemFormModal';
 import { Layout } from '../components/Layout';
@@ -148,27 +149,29 @@ export function WardrobePage() {
         </div>
 
         {/* Status Segmented Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          {STATUS_OPTIONS.map((opt) => {
-            const active = statusFilter === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setStatusFilter(opt.value)}
-                className={`px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-[var(--accent)] text-white shadow-xs'
-                    : 'bg-white text-[var(--ink-muted)] border border-[var(--border-lace)] hover:bg-[var(--surface-blush)]'
-                }`}
-              >
-                {opt.label}
-                <span className={`ml-1.5 tabular-nums text-xs ${active ? 'text-white/90' : 'text-[var(--ink-muted)]'}`}>
-                  {statusCounts[opt.value] || 0}
-                </span>
-              </button>
-            );
-          })}
+        <div className="filter-fade-edge">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 pr-6 md:pr-0">
+            {STATUS_OPTIONS.map((opt) => {
+              const active = statusFilter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setStatusFilter(opt.value)}
+                  className={`chip-press px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-[var(--accent)] text-white shadow-xs'
+                      : 'bg-white text-[var(--ink-muted)] border border-[var(--border-lace)] hover:bg-[var(--surface-blush)]'
+                  }`}
+                >
+                  {opt.label}
+                  <span className={`ml-1.5 tabular-nums text-xs ${active ? 'text-white/90' : 'text-[var(--ink-muted)]'}`}>
+                    {statusCounts[opt.value] || 0}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Filter & Search Bar */}
@@ -283,10 +286,9 @@ export function WardrobePage() {
                         : 'aspect-square rounded-t-[60px] sm:rounded-t-[84px] rounded-b-[16px] sm:rounded-b-[18px]'
                     }`}
                   >
-                    <img
+                    <FadeImage
                       src={assetUrl(cover)}
                       alt={item.name}
-                      loading="lazy"
                       className="w-full h-full object-cover"
                     />
                   </div>

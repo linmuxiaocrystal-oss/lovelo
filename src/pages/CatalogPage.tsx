@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { AutocompleteInput } from '../components/AutocompleteInput';
 import { CornerFlourishes } from '../components/DollhouseDecor';
+import { FadeImage } from '../components/FadeImage';
+import { useFeedback } from '../components/FeedbackProvider';
 import { ImageLightbox } from '../components/ImageLightbox';
 import { ItemFormModal } from '../components/ItemFormModal';
 import { LaceDivider } from '../components/LaceDivider';
@@ -43,6 +45,7 @@ const CATALOG_PAGE_SIZE = 24;
 
 export function CatalogPage() {
   const { user } = useAuth();
+  const { toast, confirm } = useFeedback();
   const navigate = useNavigate();
   const isAdmin = user?.role === 'admin';
 
@@ -144,7 +147,7 @@ export function CatalogPage() {
     setError('');
     try {
       await api.catalogToWishlist(cat.id);
-      setNotice(`已将「${cat.name}」加入心愿单`);
+      toast(`已将「${cat.name}」加入心愿单`);
       setSelected(null);
       await loadCatalog();
     } catch (err) {
@@ -215,10 +218,16 @@ export function CatalogPage() {
   };
 
   const handleDeleteCatalog = async (cat: CatalogItem) => {
-    if (!window.confirm(`确定从公共图鉴库删除「${cat.name}」吗？（不会影响已入库到个人衣橱的裙子）`)) return;
+    const ok = await confirm({
+      title: '删除图鉴款式？',
+      message: `确定从公共图鉴库删除「${cat.name}」吗？（不影响个人衣橱已入库单品）`,
+      confirmText: '确认删除',
+      danger: true,
+    });
+    if (!ok) return;
     await api.deleteCatalogItem(cat.id);
     setSelected(null);
-    setNotice(`已移除图鉴款式「${cat.name}」`);
+    toast(`已移除「${cat.name}」`, 'default');
     await loadCatalog();
   };
 
@@ -444,7 +453,7 @@ export function CatalogPage() {
                         : 'aspect-square rounded-t-[60px] sm:rounded-t-[84px] rounded-b-[16px] sm:rounded-b-[18px]'
                     }`}
                   >
-                    <img src={assetUrl(cover)} alt={cat.name} loading="lazy" className="w-full h-full object-cover" />
+                    <FadeImage src={assetUrl(cover)} alt={cat.name} className="w-full h-full object-cover" />
                   </div>
 
                   <div
@@ -512,11 +521,11 @@ export function CatalogPage() {
       {/* Catalog Detail Modal */}
       {selected && (
         <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white w-full sm:max-w-lg max-h-[90dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative">
+          <div className="bg-white w-full sm:max-w-lg max-h-[90dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative modal-sheet-anim">
             <CornerFlourishes />
             <div className="bg-[var(--surface-soft)]">
               <div className="px-6 py-4 flex items-center justify-between gap-2">

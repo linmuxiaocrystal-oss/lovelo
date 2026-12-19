@@ -90,6 +90,11 @@ body {
   border-color: #d9a7b8;
 }
 
+.lace-card-interactive:active {
+  transform: scale(0.975);
+  box-shadow: var(--shadow-card);
+}
+
 .cameo-medallion {
   background: linear-gradient(180deg, #ffffff 0%, #fff4f7 100%);
   border: 2px solid var(--gold);
@@ -101,7 +106,7 @@ body {
   color: #ffffff;
   border: 1px solid transparent;
   box-shadow: 0 4px 12px -4px rgba(217, 107, 138, 0.45);
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -109,14 +114,15 @@ body {
 }
 
 .btn-primary:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.96);
 }
 
 .btn-soft {
   background-color: var(--surface-blush);
   color: var(--ink);
   border: 1.5px solid var(--border-lace);
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-soft:hover:not(:disabled) {
@@ -124,14 +130,168 @@ body {
   border-color: #e9b9c8;
 }
 
+.btn-soft:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.chip-press {
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chip-press:active {
+  transform: scale(0.95);
+}
+
+.nav-item-press {
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-item-press:active {
+  transform: scale(0.92);
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: pageEnter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalSheetUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modal-backdrop-anim {
+  animation: modalFadeIn 170ms ease-out;
+}
+
+.modal-sheet-anim {
+  animation: modalSheetUp 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 640px) {
+  .modal-sheet-anim {
+    animation: modalPopIn 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.modal-pop-anim {
+  animation: modalPopIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes heartPop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.36);
+  }
+  70% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.heart-pop {
+  animation: heartPop 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes imgShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.img-skeleton {
+  background: linear-gradient(90deg, #fff4f7 25%, #ffe6ee 50%, #fff4f7 75%);
+  background-size: 200% 100%;
+  animation: imgShimmer 1.3s linear infinite;
+}
+
+.filter-fade-edge {
+  position: relative;
+}
+
+.filter-fade-edge::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 4px;
+  width: 30px;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 249, 247, 0), var(--bg-cream) 88%);
+}
+
+@media (min-width: 768px) {
+  .filter-fade-edge::after {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lace-card,
   .dollhouse-card,
   .btn-primary,
-  .btn-soft {
+  .btn-soft,
+  .chip-press,
+  .nav-item-press {
     transition: none;
   }
-  .lace-card-interactive:hover {
+  .lace-card-interactive:hover,
+  .lace-card-interactive:active,
+  .btn-primary:active,
+  .btn-soft:active,
+  .chip-press:active,
+  .nav-item-press:active {
     transform: none;
+  }
+  .page-enter,
+  .modal-backdrop-anim,
+  .modal-sheet-anim,
+  .modal-pop-anim,
+  .heart-pop,
+  .img-skeleton {
+    animation: none;
   }
 }
