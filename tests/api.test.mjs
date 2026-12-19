@@ -23,6 +23,7 @@ import {
   validateLolibraryItemUrl,
 } from '../dist/server/lolibrary.js';
 import { seedIfEmpty } from '../dist/server/seed.js';
+import { cleanupOrphanUploads } from '../dist/server/uploadCleanup.js';
 import {
   isPrivateOrReservedIp,
   parseSearchApiLensResponse,
@@ -1443,4 +1444,39 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.equal(diableBoostParsed.brand, 'Diable baiser');
   assert.equal(diableBoostParsed.style_tag, '地雷系');
   assert.equal(diableBoostParsed.imageUrls.length, 1);
+
+  // 21. Orphan upload cleanup & optional pagination on /api/items and /api/catalog
+  const pagedItems = await demo('/api/items?page=1&pageSize=2');
+  assert.equal(pagedItems.status, 200);
+  assert.equal(pagedItems.json.page, 1);
+  assert.equal(pagedItems.json.pageSize, 2);
+  assert.ok(pagedItems.json.items.length <= 2);
+  assert.equal(typeof pagedItems.json.total, 'number');
+  assert.equal(typeof pagedItems.json.hasMore, 'boolean');
+
+  const pagedCatalog = await demo('/api/catalog?page=1&pageSize=2');
+  assert.equal(pagedCatalog.status, 200);
+  assert.equal(pagedCatalog.json.page, 1);
+  assert.equal(pagedCatalog.json.pageSize, 2);
+  assert.ok(pagedCatalog.json.items.length <= 2);
+  assert.equal(typeof pagedCatalog.json.total, 'number');
+  assert.equal(typeof pagedCatalog.json.hasMore, 'boolean');
+
+  const keepRefName = 'keep-ref.png';
+  const freshOrphanName = 'fresh-orphan.jpg';
+  const oldOrphanName = 'old-orphan.jpg';
+  fs.writeFileSync(path.join(uploadsDir, keepRefName), 'ref');
+  fs.writeFileSync(path.join(uploadsDir, freshOrphanName), 'fresh');
+  fs.writeFileSync(path.join(uploadsDir, oldOrphanName), 'old');
+  const oldDate = new Date(Date.now() - 48 * 60 * 60 * 1000);
+  fs.utimesSync(path.join(uploadsDir, oldOrphanName), oldDate, oldDate);
+  db.prepare("UPDATE users SET avatar_url = ? WHERE username = 'demo'").run(`/uploads/${keepRefName}`);
+
+  const cleanupRes = cleanupOrphanUploads(db, uploadsDir, { maxAgeMs: 24 * 60 * 60 * 1000 });
+  assert.ok(cleanupRes.deletedFiles.includes(oldOrphanName));
+  assert.equal(cleanupRes.deletedFiles.includes(keepRefName), false);
+  assert.equal(cleanupRes.deletedFiles.includes(freshOrphanName), false);
+  assert.equal(fs.existsSync(path.join(uploadsDir, keepRefName)), true);
+  assert.equal(fs.existsSync(path.join(uploadsDir, freshOrphanName)), true);
+  assert.equal(fs.existsSync(path.join(uploadsDir, oldOrphanName)), false);
 });

@@ -39,6 +39,8 @@ import {
 import { compressImageFile } from '../lib/imageCompress';
 import { useMobileCols } from '../lib/useMobileCols';
 
+const CATALOG_PAGE_SIZE = 24;
+
 export function CatalogPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -47,6 +49,10 @@ export function CatalogPage() {
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [q, setQ] = useState('');
   const [brandFilter, setBrandFilter] = useState('all');
   const [catFilter, setCatFilter] = useState('all');
@@ -58,6 +64,7 @@ export function CatalogPage() {
 
   // Selected catalog item detail modal
   const [selected, setSelected] = useState<CatalogItem | null>(null);
+  const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
   // Create wardrobe item prefilled from catalog
   const [prefillCatalog, setPrefillCatalog] = useState<CatalogItem | null>(null);
 
@@ -87,21 +94,35 @@ export function CatalogPage() {
   const [loliUrlsText, setLoliUrlsText] = useState('');
   const [importingLoli, setImportingLoli] = useState(false);
 
-  const loadCatalog = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.listCatalog({ q, brand: brandFilter, category: catFilter });
-      setItems(res.items);
-      setBrands(res.brands);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '图鉴库加载失败');
-    } finally {
-      setLoading(false);
-    }
-  }, [q, brandFilter, catFilter]);
+  const loadCatalog = useCallback(
+    async (targetPage = 1, append = false) => {
+      if (append) setLoadingMore(true);
+      else setLoading(true);
+      try {
+        const res = await api.listCatalog({
+          q,
+          brand: brandFilter,
+          category: catFilter,
+          page: String(targetPage),
+          pageSize: String(CATALOG_PAGE_SIZE),
+        });
+        setItems((prev) => (append ? [...prev, ...res.items] : res.items));
+        setBrands(res.brands);
+        setPage(targetPage);
+        setTotal(res.total ?? res.items.length);
+        setHasMore(Boolean(res.hasMore));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : '图鉴库加载失败');
+      } finally {
+        if (append) setLoadingMore(false);
+        else setLoading(false);
+      }
+    },
+    [q, brandFilter, catFilter],
+  );
 
   useEffect(() => {
-    loadCatalog();
+    loadCatalog(1, false);
   }, [loadCatalog]);
 
   const handleSyncMine = async () => {
@@ -407,7 +428,10 @@ export function CatalogPage() {
               return (
                 <article
                   key={cat.id}
-                  onClick={() => setSelected(cat)}
+                  onClick={() => {
+                    setSelected(cat);
+                    setSelectedPhotoIdx(0);
+                  }}
                   className={`dollhouse-card lace-card-interactive cursor-pointer flex flex-col ${
                     isCompact3 ? 'p-1.5 sm:p-3.5 rounded-[18px] sm:rounded-[26px]' : 'p-2.5 sm:p-3.5'
                   }`}
@@ -470,6 +494,19 @@ export function CatalogPage() {
             })}
           </div>
         )}
+
+        {!loading && hasMore && (
+          <div className="flex justify-center pt-2">
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={() => loadCatalog(page + 1, true)}
+              className="btn-soft px-6 py-2.5 rounded-full text-sm font-semibold cursor-pointer disabled:opacity-60 tabular-nums"
+            >
+              {loadingMore ? '加载中...' : `加载更多（已显示 ${items.length} / ${total}）`}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Catalog Detail Modal */}
@@ -498,13 +535,47 @@ export function CatalogPage() {
             </div>
 
             <div className="p-6 overflow-y-auto space-y-4">
-              <div className="aspect-square max-w-[280px] mx-auto rounded-t-[96px] rounded-b-[20px] overflow-hidden border-2 border-[var(--border-lace)] bg-[var(--bg-cream)]">
-                <img
-                  src={assetUrl(selected.images[0] || '/demo-assets/strawberry-jsk.svg')}
-                  alt={selected.name}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              {(() => {
+                const detailImages =
+                  selected.images.length > 0
+                    ? selected.images
+                    : ['/demo-assets/strawberry-jsk.svg'];
+                const safeIdx = Math.min(selectedPhotoIdx, detailImages.length - 1);
+                return (
+                  <div className="space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setLightbox({ images: detailImages, index: safeIdx })}
+                      title="点击放大查看"
+                      className="block w-full aspect-square max-w-[280px] mx-auto rounded-t-[96px] rounded-b-[20px] overflow-hidden border-2 border-[var(--border-lace)] bg-[var(--bg-cream)] cursor-zoom-in"
+                    >
+                      <img
+                        src={assetUrl(detailImages[safeIdx])}
+                        alt={selected.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                    {detailImages.length > 1 && (
+                      <div className="flex items-center justify-center gap-2 overflow-x-auto pb-0.5">
+                        {detailImages.map((imgUrl, idx) => (
+                          <button
+                            key={`${imgUrl}-${idx}`}
+                            type="button"
+                            onClick={() => setSelectedPhotoIdx(idx)}
+                            className={`w-12 h-12 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer ${
+                              safeIdx === idx
+                                ? 'border-[var(--accent)]'
+                                : 'border-transparent opacity-75 hover:opacity-100'
+                            }`}
+                          >
+                            <img src={assetUrl(imgUrl)} alt="" className="w-full h-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="text-center space-y-1">
                 <h2 className="font-display text-2xl font-bold">{selected.name}</h2>

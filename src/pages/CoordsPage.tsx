@@ -143,9 +143,17 @@ export function CoordsPage() {
                 <article key={coord.id} className="dollhouse-card flex flex-col">
                   <CornerFlourishes />
                   <div className="grid grid-cols-1 sm:grid-cols-5">
-                    <div className="sm:col-span-2 aspect-square bg-[var(--surface-soft)]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const gallery = coord.photos.length > 0 ? coord.photos : [cover];
+                        setLightbox({ images: gallery, index: 0 });
+                      }}
+                      title="点击放大查看"
+                      className="sm:col-span-2 aspect-square bg-[var(--surface-soft)] block w-full overflow-hidden cursor-zoom-in"
+                    >
                       <img src={assetUrl(cover)} alt={coord.title} className="w-full h-full object-cover" />
-                    </div>
+                    </button>
                     <div className="sm:col-span-3 p-4 sm:p-5 flex flex-col justify-between gap-3">
                       <div>
                         <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">

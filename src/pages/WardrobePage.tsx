@@ -21,6 +21,8 @@ import {
 } from '../lib/constants';
 import { useMobileCols } from '../lib/useMobileCols';
 
+const WARDROBE_PAGE_SIZE = 30;
+
 export function WardrobePage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -37,6 +39,11 @@ export function WardrobePage() {
   const [editingItem, setEditingItem] = useState<WardrobeItem | null>(null);
   const [selectedItem, setSelectedItem] = useState<WardrobeItem | null>(null);
   const [mobileCols, setMobileCols] = useMobileCols();
+  const [visibleCount, setVisibleCount] = useState(WARDROBE_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(WARDROBE_PAGE_SIZE);
+  }, [statusFilter, categoryFilter, colorFilter, sortBy, searchText]);
 
   const loadItems = useCallback(async () => {
     setLoading(true);
@@ -257,7 +264,7 @@ export function WardrobePage() {
                 : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5'
             }
           >
-            {filteredItems.map((item) => {
+            {filteredItems.slice(0, visibleCount).map((item) => {
               const cover = item.images[0] || '/demo-assets/strawberry-jsk.svg';
               const isCompact3 = mobileCols === 3;
               return (
@@ -359,6 +366,18 @@ export function WardrobePage() {
                 </article>
               );
             })}
+          </div>
+        )}
+
+        {!loading && filteredItems.length > visibleCount && (
+          <div className="flex justify-center pt-2">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + WARDROBE_PAGE_SIZE)}
+              className="btn-soft px-6 py-2.5 rounded-full text-sm font-semibold cursor-pointer tabular-nums"
+            >
+              加载更多（已显示 {visibleCount} / {filteredItems.length}）
+            </button>
           </div>
         )}
       </div>

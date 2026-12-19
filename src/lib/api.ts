@@ -385,7 +385,13 @@ export const api = {
       if (v && v !== 'all') qs.set(k, v);
     }
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return request<{ items: WardrobeItem[] }>(`/items${suffix}`);
+    return request<{
+      items: WardrobeItem[];
+      total?: number;
+      page?: number;
+      pageSize?: number;
+      hasMore?: boolean;
+    }>(`/items${suffix}`);
   },
   getItemDetail: (id: number) =>
     request<{
@@ -455,7 +461,14 @@ export const api = {
       if (v && v !== 'all') qs.set(k, v);
     }
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return request<{ items: CatalogItem[]; brands: string[] }>(`/catalog${suffix}`);
+    return request<{
+      items: CatalogItem[];
+      brands: string[];
+      total?: number;
+      page?: number;
+      pageSize?: number;
+      hasMore?: boolean;
+    }>(`/catalog${suffix}`);
   },
   createCatalogItem: (payload: Record<string, unknown>) =>
     request<{ item: CatalogItem; existed: boolean }>('/catalog', {

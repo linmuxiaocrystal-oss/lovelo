@@ -48,6 +48,12 @@ interface ItemFormModalProps {
 
 type EntryMode = 'manual' | 'catalog' | 'link' | 'ai';
 
+const AI_PROGRESS_STAGES = [
+  { short: '识别特征', text: '正在识别服饰特征与领标…' },
+  { short: '检索同款', text: '正在检索官网与图鉴同款…' },
+  { short: '视觉比对', text: '正在视觉比对最像的款式…' },
+] as const;
+
 export function ItemFormModal({
   initialItem,
   initialCatalogItem = null,
@@ -116,7 +122,22 @@ export function ItemFormModal({
   const [identifyingAi, setIdentifyingAi] = useState(false);
   const [aiFeedback, setAiFeedback] = useState('');
   const [refiningAi, setRefiningAi] = useState(false);
+  const [aiStageIdx, setAiStageIdx] = useState(0);
   const [aiResponse, setAiResponse] = useState<AiIdentifyResponse | null>(null);
+
+  useEffect(() => {
+    if (!identifyingAi && !refiningAi) {
+      setAiStageIdx(0);
+      return;
+    }
+    setAiStageIdx(0);
+    const t1 = window.setTimeout(() => setAiStageIdx(1), 2600);
+    const t2 = window.setTimeout(() => setAiStageIdx(2), 6200);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [identifyingAi, refiningAi]);
 
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -698,13 +719,44 @@ export function ItemFormModal({
                               className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
                             >
                               <Sparkles className="w-3.5 h-3.5" />
-                              {identifyingAi ? '识图比对中...' : '开始识别'}
+                              {identifyingAi ? AI_PROGRESS_STAGES[aiStageIdx].short + '中...' : '开始识别'}
                             </button>
                           </div>
                         </div>
                       </div>
                     </div>
                   </form>
+
+                  {(identifyingAi || refiningAi) && (
+                    <div className="px-4 py-3 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-hover)]">
+                        <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
+                        <span>{AI_PROGRESS_STAGES[aiStageIdx].text}</span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {AI_PROGRESS_STAGES.map((stage, idx) => (
+                          <div key={stage.short} className="space-y-1">
+                            <div
+                              className={`h-1.5 rounded-full transition-colors ${
+                                idx < aiStageIdx
+                                  ? 'bg-[var(--accent)]'
+                                  : idx === aiStageIdx
+                                    ? 'bg-[var(--accent)]/70 animate-pulse'
+                                    : 'bg-white border border-[var(--border-lace)]'
+                              }`}
+                            />
+                            <div
+                              className={`text-[10px] text-center ${
+                                idx <= aiStageIdx ? 'text-[var(--ink)] font-semibold' : 'text-[var(--ink-muted)]'
+                              }`}
+                            >
+                              {stage.short}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {aiResponse && (
                     <div className="space-y-3">

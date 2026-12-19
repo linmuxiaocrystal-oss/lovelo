@@ -235,9 +235,30 @@ export function createCatalogRouter(db: Db, uploadsDir: string) {
       );
     }
 
+    const total = items.length;
+    const sortedBrands = Array.from(brandSet).sort((a, b) => a.localeCompare(b, 'zh-CN'));
+    const rawPage = req.query.page;
+    const rawPageSize = req.query.pageSize;
+    if (rawPage !== undefined || rawPageSize !== undefined) {
+      const page = Math.max(1, Math.floor(Number(rawPage) || 1));
+      const pageSize = Math.max(1, Math.min(100, Math.floor(Number(rawPageSize) || 24)));
+      const start = (page - 1) * pageSize;
+      const sliced = items.slice(start, start + pageSize);
+      res.json({
+        items: sliced,
+        brands: sortedBrands,
+        total,
+        page,
+        pageSize,
+        hasMore: start + sliced.length < total,
+      });
+      return;
+    }
+
     res.json({
       items,
-      brands: Array.from(brandSet).sort((a, b) => a.localeCompare(b, 'zh-CN')),
+      brands: sortedBrands,
+      total,
     });
   });
 

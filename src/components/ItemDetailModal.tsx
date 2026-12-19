@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { CornerFlourishes, PearlDivider } from './DollhouseDecor';
+import { ImageLightbox } from './ImageLightbox';
 import { LaceDivider } from './LaceDivider';
 import { api, type ItemComment, type WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
@@ -61,6 +62,7 @@ export function ItemDetailModal({
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const [posterShowPrice, setPosterShowPrice] = useState(!initialItem.price_hidden);
   const [generatingPoster, setGeneratingPoster] = useState(false);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
   useEffect(() => {
     setItem(initialItem);
@@ -225,13 +227,18 @@ export function ItemDetailModal({
         <div className="overflow-y-auto p-5 sm:p-7 grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Left: Gallery */}
           <div className="space-y-3">
-            <div className="aspect-square rounded-t-[110px] rounded-b-[22px] overflow-hidden border-2 border-[var(--border-lace)] bg-[var(--bg-cream)]">
+            <button
+              type="button"
+              onClick={() => setLightbox({ images, index: activePhoto })}
+              title="点击放大查看"
+              className="block w-full aspect-square rounded-t-[110px] rounded-b-[22px] overflow-hidden border-2 border-[var(--border-lace)] bg-[var(--bg-cream)] cursor-zoom-in"
+            >
               <img
                 src={assetUrl(images[activePhoto] || images[0])}
                 alt={item.name}
                 className="w-full h-full object-cover"
               />
-            </div>
+            </button>
 
             {images.length > 1 && (
               <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -547,6 +554,14 @@ export function ItemDetailModal({
             </div>
           </div>
         </div>
+      )}
+
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </div>
   );
