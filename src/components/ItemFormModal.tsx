@@ -53,11 +53,14 @@ interface ItemFormModalProps {
 
 type EntryMode = 'manual' | 'catalog' | 'link' | 'ai';
 
-const AI_PROGRESS_STAGES = [
-  { short: '识别特征', text: '正在识别服饰特征与领标…' },
-  { short: '检索同款', text: '正在检索官网与图鉴同款…' },
-  { short: '视觉比对', text: '正在视觉比对最像的款式…' },
-] as const;
+const AI_PROGRESS_MAX = 95;
+
+function estimateAiProgress(elapsedMs: number): number {
+  return Math.min(
+    AI_PROGRESS_MAX,
+    Math.round(AI_PROGRESS_MAX * (1 - Math.exp(-Math.max(0, elapsedMs) / 3800))),
+  );
+}
 
 export function ItemFormModal({
   initialItem,
@@ -128,23 +131,22 @@ export function ItemFormModal({
   const [identifyingAi, setIdentifyingAi] = useState(false);
   const [aiFeedback, setAiFeedback] = useState('');
   const [refiningAi, setRefiningAi] = useState(false);
-  const [aiStageIdx, setAiStageIdx] = useState(0);
+  const [aiProgress, setAiProgress] = useState(0);
   const [aiResponse, setAiResponse] = useState<AiIdentifySuccess | null>(null);
   const [aiFailure, setAiFailure] = useState<string | null>(null);
   const [aiRefine, setAiRefine] = useState<{ token: string; freeRetriesLeft: number } | null>(null);
 
   useEffect(() => {
     if (!identifyingAi && !refiningAi) {
-      setAiStageIdx(0);
+      setAiProgress(0);
       return;
     }
-    setAiStageIdx(0);
-    const t1 = window.setTimeout(() => setAiStageIdx(1), 2600);
-    const t2 = window.setTimeout(() => setAiStageIdx(2), 6200);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
+    const startedAt = Date.now();
+    setAiProgress(1);
+    const timer = window.setInterval(() => {
+      setAiProgress(Math.max(1, estimateAiProgress(Date.now() - startedAt)));
+    }, 120);
+    return () => window.clearInterval(timer);
   }, [identifyingAi, refiningAi]);
 
   const [uploading, setUploading] = useState(false);
@@ -797,7 +799,7 @@ export function ItemFormModal({
                                   (identifyingAi || refiningAi) && motionOn ? 'ai-magic-twinkle' : ''
                                 }`}
                               />
-                              {identifyingAi ? AI_PROGRESS_STAGES[aiStageIdx].short + '中...' : '开始识别'}
+                              {identifyingAi ? '搜索中...' : '开始识别'}
                             </button>
                           </div>
                         </div>
@@ -807,41 +809,32 @@ export function ItemFormModal({
 
                   {(identifyingAi || refiningAi) && (
                     <div
-                      className={`px-4 py-3 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] space-y-2 ${
+                      className={`px-4 py-3.5 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] space-y-2.5 ${
                         motionOn ? 'ai-magic-panel' : ''
                       }`}
+                      role="progressbar"
+                      aria-label="AI 搜索进度"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={aiProgress}
+                      aria-valuetext={`${aiProgress}%`}
                     >
-                      <div className="flex items-center gap-2.5 text-xs font-semibold text-[var(--accent-hover)]">
+                      <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-[var(--accent-hover)]">
                         {motionOn ? (
                           <AiMagicWand />
                         ) : (
                           <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
                         )}
-                        <span>{AI_PROGRESS_STAGES[aiStageIdx].text}</span>
+                        <span className="flex-1 min-w-0">兔子先生正在全力搜索中...</span>
+                        <span className="w-10 text-right tabular-nums text-sm font-bold text-[var(--accent)] shrink-0">
+                          {aiProgress}%
+                        </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {AI_PROGRESS_STAGES.map((stage, idx) => (
-                          <div key={stage.short} className="space-y-1">
-                            <div
-                              className={`h-1.5 rounded-full transition-colors ${
-                              idx < aiStageIdx
-                                ? 'bg-[var(--accent)]'
-                                : idx === aiStageIdx
-                                  ? motionOn
-                                    ? 'ai-progress-current'
-                                    : 'bg-[var(--accent)]/70 animate-pulse'
-                                  : 'bg-white border border-[var(--border-lace)]'
-                              }`}
-                            />
-                            <div
-                              className={`text-[10px] text-center ${
-                                idx <= aiStageIdx ? 'text-[var(--ink)] font-semibold' : 'text-[var(--ink-muted)]'
-                              }`}
-                            >
-                              {stage.short}
-                            </div>
-                          </div>
-                        ))}
+                      <div className="h-2.5 rounded-full bg-white/85 border border-[var(--border-lace)] overflow-hidden">
+                        <div
+                          className="ai-progress-fill h-full rounded-full"
+                          style={{ width: `${aiProgress}%` }}
+                        />
                       </div>
                     </div>
                   )}

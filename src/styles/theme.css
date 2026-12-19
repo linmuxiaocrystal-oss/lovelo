@@ -592,7 +592,9 @@ body {
   }
 }
 
-.ai-progress-current {
+.ai-progress-fill {
+  height: 100%;
+  border-radius: 999px;
   background: linear-gradient(
     90deg,
     #f3b1c5 0%,
@@ -603,6 +605,9 @@ body {
   );
   background-size: 220% 100%;
   animation: aiBarFlow 1.35s linear infinite;
+  transition: width 180ms linear;
+  box-shadow: 0 0 10px -2px rgba(217, 107, 138, 0.45);
+  will-change: width;
 }
 
 @keyframes aiBarFlow {
@@ -624,7 +629,15 @@ body {
   .ai-wand-icon,
   .ai-wand-star,
   .ai-magic-twinkle,
-  .ai-progress-current {
+  .ai-progress-fill {
     animation: none !important;
   }
+  .ai-progress-fill {
+    transition: none;
+  }
+}
+
+html[data-motion='off'] .ai-progress-fill {
+  animation: none;
+  transition: none;
 }
