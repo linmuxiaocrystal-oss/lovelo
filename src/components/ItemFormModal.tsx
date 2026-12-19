@@ -307,9 +307,6 @@ export function ItemFormModal({
     if (r.reference_price !== null && r.reference_price !== undefined && totalPrice === '') {
       setTotalPrice(String(r.reference_price));
     }
-    if (r.notes && !notes.trim()) {
-      setNotes(r.notes);
-    }
     const officialImgs =
       includeOfficialImages && aiResponse.officialMatch?.images?.length
         ? aiResponse.officialMatch.images
