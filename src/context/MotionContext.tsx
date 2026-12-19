@@ -8,19 +8,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { CelebrationOverlay, PetalLayer } from '../components/MotionEffects';
+import { CelebrationOverlay } from '../components/MotionEffects';
 
-const STORAGE_KEY = 'lovelo_motion_enabled';
 const REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
-
-function readEnabled(): boolean {
-  if (typeof window === 'undefined') return true;
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) !== '0';
-  } catch {
-    return true;
-  }
-}
+const LEGACY_STORAGE_KEY = 'lovelo_motion_enabled';
 
 function readReduced(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -28,10 +19,7 @@ function readReduced(): boolean {
 }
 
 interface MotionContextValue {
-  /** 用户手动开关（保存在本机） */
-  enabled: boolean;
-  setEnabled: (next: boolean) => void;
-  /** 实际是否播放动效：开关开启且系统未要求「减少动态效果」 */
+  /** 实际是否播放动效：仅当系统未要求「减少动态效果」时为 true */
   motionOn: boolean;
   systemReducedMotion: boolean;
   /** 播放一次补尾款庆祝彩带 */
@@ -41,21 +29,21 @@ interface MotionContextValue {
 const MotionContext = createContext<MotionContextValue | null>(null);
 
 export function MotionProvider({ children }: { children: ReactNode }) {
-  const [enabled, setEnabledState] = useState<boolean>(readEnabled);
   const [systemReducedMotion, setSystemReducedMotion] = useState<boolean>(readReduced);
   const [celebration, setCelebration] = useState<{ id: number } | null>(null);
   const timerRef = useRef<number | null>(null);
   const seqRef = useRef(0);
 
-  const motionOn = enabled && !systemReducedMotion;
+  const motionOn = !systemReducedMotion;
 
+  // Clean up the preference key used by the removed motion toggle.
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0');
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage errors
     }
-  }, [enabled]);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -80,8 +68,6 @@ export function MotionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const setEnabled = useCallback((next: boolean) => setEnabledState(next), []);
-
   const celebrate = useCallback(() => {
     if (!motionOn) return;
     seqRef.current += 1;
@@ -94,14 +80,13 @@ export function MotionProvider({ children }: { children: ReactNode }) {
   }, [motionOn]);
 
   const value = useMemo(
-    () => ({ enabled, setEnabled, motionOn, systemReducedMotion, celebrate }),
-    [enabled, setEnabled, motionOn, systemReducedMotion, celebrate],
+    () => ({ motionOn, systemReducedMotion, celebrate }),
+    [motionOn, systemReducedMotion, celebrate],
   );
 
   return (
     <MotionContext.Provider value={value}>
       {children}
-      {motionOn && <PetalLayer />}
       {motionOn && celebration && <CelebrationOverlay key={celebration.id} seed={celebration.id} />}
     </MotionContext.Provider>
   );

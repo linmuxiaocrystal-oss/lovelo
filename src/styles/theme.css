@@ -323,55 +323,8 @@ body {
 }
 
 /* ============================================================
-   浪漫动效（设置 → 浪漫动效可一键开关，系统「减少动态效果」自动暂停）
+   浪漫动效（无设置开关，系统「减少动态效果」自动暂停）
    ============================================================ */
-
-/* —— 飘落花瓣 —— */
-.petal-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  overflow: hidden;
-  pointer-events: none;
-  contain: layout style paint;
-}
-
-.petal {
-  position: absolute;
-  top: -24px;
-  display: block;
-  border-radius: 82% 0 82% 0;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
-  opacity: 0;
-  animation: petalFall var(--petal-duration, 18s) linear var(--petal-delay, 0s) infinite;
-  will-change: transform, opacity;
-  pointer-events: none;
-}
-
-@keyframes petalFall {
-  0% {
-    transform: translate3d(0, -12vh, 0) rotate(0deg);
-    opacity: 0;
-  }
-  8% {
-    opacity: var(--petal-opacity, 0.5);
-  }
-  28% {
-    transform: translate3d(var(--petal-x1, 4vw), 22vh, 0) rotate(var(--petal-r1, 120deg));
-    opacity: var(--petal-opacity, 0.5);
-  }
-  56% {
-    transform: translate3d(var(--petal-x2, -2vw), 56vh, 0) rotate(var(--petal-r2, 260deg));
-    opacity: var(--petal-opacity, 0.5);
-  }
-  86% {
-    opacity: var(--petal-opacity, 0.5);
-  }
-  100% {
-    transform: translate3d(var(--petal-x3, 8vw), 112vh, 0) rotate(var(--petal-r3, 420deg));
-    opacity: 0;
-  }
-}
 
 /* —— 卡片错落入场 —— */
 @keyframes cardStaggerIn {
@@ -662,7 +615,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .petal-layer,
   .celebration-layer,
   .heart-burst {
     display: none !important;

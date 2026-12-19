@@ -3,57 +3,6 @@ import { WandSparkles } from 'lucide-react';
 
 type CSSVars = CSSProperties & Record<`--${string}`, string | number>;
 
-/* ------------------------------ 飘落花瓣 ------------------------------ */
-
-interface PetalSpec {
-  left: number;
-  size: number;
-  duration: number;
-  delay: number;
-  drift: number;
-  spin: number;
-  opacity: number;
-  color: string;
-}
-
-const PETAL_SPECS: PetalSpec[] = [
-  { left: 3, size: 11, duration: 16, delay: -2, drift: 8, spin: 420, opacity: 0.5, color: '#f9c3d4' },
-  { left: 12, size: 8, duration: 19, delay: -11, drift: -6, spin: -360, opacity: 0.42, color: '#fde0ea' },
-  { left: 21, size: 13, duration: 17, delay: -6, drift: 10, spin: 520, opacity: 0.46, color: '#f6b3c8' },
-  { left: 33, size: 9, duration: 21, delay: -15, drift: -5, spin: -480, opacity: 0.4, color: '#f3d4c1' },
-  { left: 44, size: 12, duration: 16, delay: -9, drift: 7, spin: 400, opacity: 0.46, color: '#fbd0dd' },
-  { left: 55, size: 8, duration: 20, delay: -4, drift: -8, spin: -320, opacity: 0.42, color: '#f9c3d4' },
-  { left: 66, size: 14, duration: 18, delay: -13, drift: 9, spin: 540, opacity: 0.44, color: '#f6b3c8' },
-  { left: 77, size: 9, duration: 15, delay: -7, drift: -6, spin: -420, opacity: 0.46, color: '#fde2ea' },
-  { left: 86, size: 12, duration: 22, delay: -17, drift: 8, spin: 460, opacity: 0.42, color: '#f4c3d4' },
-  { left: 94, size: 10, duration: 17, delay: -5, drift: -7, spin: -380, opacity: 0.46, color: '#f3d4c1' },
-];
-
-export function PetalLayer() {
-  return (
-    <div className="petal-layer" aria-hidden="true">
-      {PETAL_SPECS.map((petal, index) => {
-        const style: CSSVars = {
-          left: `${petal.left}%`,
-          width: petal.size,
-          height: petal.size,
-          background: `linear-gradient(135deg, ${petal.color} 0%, #fff1f6 100%)`,
-          '--petal-duration': `${petal.duration}s`,
-          '--petal-delay': `${petal.delay}s`,
-          '--petal-opacity': petal.opacity,
-          '--petal-x1': `${(petal.drift * 0.55).toFixed(2)}vw`,
-          '--petal-x2': `${(-petal.drift * 0.22).toFixed(2)}vw`,
-          '--petal-x3': `${petal.drift}vw`,
-          '--petal-r1': `${Math.round(petal.spin * 0.3)}deg`,
-          '--petal-r2': `${Math.round(petal.spin * 0.62)}deg`,
-          '--petal-r3': `${petal.spin}deg`,
-        };
-        return <span key={index} className="petal" style={style} />;
-      })}
-    </div>
-  );
-}
-
 /* ------------------------------ 补尾款彩带 ------------------------------ */
 
 const CONFETTI_COLORS = ['#E87F9F', '#F6B3C8', '#E4C0A2', '#B89AE0', '#F4D27A', '#F9E4EA'];
