@@ -472,6 +472,7 @@ const HIGH_TRUST_DOMAINS = [
   'closetchild.jp',
   'tokyokawaiilife.jp',
   'dreamvs.jp',
+  'rlab-store.jp',
   'angelicpretty.com',
   'babyssb.co.jp',
   'lilimpark.jp',

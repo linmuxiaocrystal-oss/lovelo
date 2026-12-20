@@ -7,6 +7,7 @@ export type ImportSourceKind =
   | 'tokyokawaiilife'
   | 'ailand'
   | 'dreamvs'
+  | 'rojita'
   | 'lilimpark'
   | 'acrotokyo'
   | 'kry'
@@ -21,6 +22,8 @@ const ALLOWED_PAGE_HOSTS = new Set([
   'www.ailand-store.jp',
   'dreamvs.jp',
   'www.dreamvs.jp',
+  'rlab-store.jp',
+  'www.rlab-store.jp',
   'lilimpark.jp',
   'www.lilimpark.jp',
   'acrotokyo.com',
@@ -40,6 +43,7 @@ const ALLOWED_IMAGE_HOSTS = new Set([
   'cdn.shopify.com',
   'makeshop-multi-images.akamaized.net',
   'acrotokyo.itembox.cloud',
+  'rojita.itembox.cloud',
   'baseec-img-mng.akamaized.net',
 ]);
 
@@ -89,12 +93,13 @@ export function detectImportSource(url: URL): ImportSourceKind {
   if (host === 'tokyokawaiilife.jp' || host === 'www.tokyokawaiilife.jp') return 'tokyokawaiilife';
   if (host === 'ailand-store.jp' || host === 'www.ailand-store.jp') return 'ailand';
   if (host === 'dreamvs.jp' || host === 'www.dreamvs.jp') return 'dreamvs';
+  if (host === 'rlab-store.jp' || host === 'www.rlab-store.jp') return 'rojita';
   if (host === 'lilimpark.jp' || host === 'www.lilimpark.jp') return 'lilimpark';
   if (host === 'acrotokyo.com' || host === 'www.acrotokyo.com') return 'acrotokyo';
   if (host === 'kry.tokyo' || host === 'www.kry.tokyo') return 'kry';
   if (host === 'a-am-studio.jp' || host === 'www.a-am-studio.jp') return 'amilige';
   throw new Error(
-    '暂不支持该网站链接，目前支持 Lolibrary、Liz Lisa、梦展望 (DearMyLove)、MA*RS、ACRO TOKYO (REFLEM/DimMoire/GALFY)、KRY、Amilige 官网',
+    '暂不支持该网站链接，目前支持 Lolibrary、Liz Lisa、梦展望 (DearMyLove)、ROJITA (Rlab store)、MA*RS、ACRO TOKYO (REFLEM/DimMoire/GALFY)、KRY、Amilige 官网',
   );
 }
 
@@ -107,7 +112,7 @@ export function validateLolibraryItemUrl(raw: string): URL {
   }
   if (url.protocol !== 'https:' || !ALLOWED_PAGE_HOSTS.has(url.hostname.toLowerCase())) {
     throw new Error(
-      '仅支持 Lolibrary、Liz Lisa、梦展望 (DearMyLove)、MA*RS、ACRO TOKYO (REFLEM/DimMoire/GALFY)、KRY、Amilige 官网商品链接',
+      '仅支持 Lolibrary、Liz Lisa、梦展望 (DearMyLove)、ROJITA (Rlab store)、MA*RS、ACRO TOKYO (REFLEM/DimMoire/GALFY)、KRY、Amilige 官网商品链接',
     );
   }
 
@@ -127,6 +132,10 @@ export function validateLolibraryItemUrl(raw: string): URL {
   } else if (kind === 'ailand' || kind === 'dreamvs' || kind === 'amilige') {
     if (!/\/products\/[^/?#]+/i.test(url.pathname)) {
       throw new Error('请粘贴具体的 /products/... 商品详情页链接');
+    }
+  } else if (kind === 'rojita') {
+    if (!/^\/c\/(?:[^/?#]+\/)+([A-Za-z0-9_-]*\d[A-Za-z0-9_-]*)(?:\/)?$/i.test(url.pathname)) {
+      throw new Error('请粘贴具体的 rlab-store.jp/c/... 商品详情页链接');
     }
   } else if (kind === 'lilimpark') {
     if (!/^\/shopdetail\/[0-9A-Za-z_-]+/i.test(url.pathname)) {
@@ -620,6 +629,68 @@ export function parseLilimparkHtml(html: string, sourceUrl: string): ParsedLolib
   };
 }
 
+export function parseRojitaHtml(html: string, sourceUrl: string): ParsedLolibraryItem {
+  const ogTitle = extractMetaTag(html, 'property', 'og:title');
+  const titleTag = stripTags(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
+  const rawTitle = (ogTitle || titleTag).replace(/\s*[|｜]\s*Rlab\s*store.*$/i, '').trim();
+  if (!rawTitle) {
+    throw new Error('未能从 ROJITA (Rlab store) 页面识别到商品名称');
+  }
+
+  let brand = 'ROJITA';
+  const combined = `${sourceUrl} ${rawTitle}`;
+  if (/couture/i.test(combined)) brand = 'couture BY ROJITA';
+  else if (/rmine/i.test(combined)) brand = 'Rmine';
+
+  const name = cleanStoreProductTitle(rawTitle) || rawTitle;
+  const category = mapCategory(name);
+  const color = mapColor(name);
+  const style_tag = /地雷|サブカル/.test(name) ? '地雷系' : '量产系';
+
+  const rawImgs: string[] = [];
+  const ogImg = extractMetaTag(html, 'property', 'og:image');
+  if (ogImg) rawImgs.push(ogImg);
+
+  for (const m of html.matchAll(
+    /https:\/\/rojita\.itembox\.cloud\/product\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s"'<>]*)?/gi,
+  )) {
+    rawImgs.push(decodeHtmlEntities(m[0]));
+  }
+
+  const rankedImgs = [...rawImgs].sort((a, b) => {
+    const score = (u: string) => {
+      if (/size=xl/i.test(u)) return 4;
+      if (/size=l/i.test(u)) return 3;
+      if (/size=xs|size=s/i.test(u)) return 0;
+      return 2;
+    };
+    return score(b) - score(a);
+  });
+
+  const imageUrls = filterAllowedImages(rankedImgs, 6);
+
+  const priceVal =
+    html.match(/fs-c-price__value[^>]*>\s*([\d,]+)/i)?.[1] ||
+    html.match(/"price"\s*:\s*["']?([\d,]+)/i)?.[1] ||
+    '';
+  const noteParts: string[] = [];
+  if (priceVal) noteParts.push(`发售价 ¥${priceVal} JPY`);
+  noteParts.push(`Rlab store: ${sourceUrl}`);
+
+  return {
+    name: name.slice(0, 80),
+    brand,
+    category,
+    color,
+    style_tag,
+    release_year: String(new Date().getFullYear()),
+    reference_price: null,
+    imageUrls,
+    notes: noteParts.join(' · ').slice(0, 500),
+    sourceUrl,
+  };
+}
+
 export function parseAcroTokyoHtml(html: string, sourceUrl: string): ParsedLolibraryItem {
   const ogTitle = extractMetaTag(html, 'property', 'og:title');
   const titleTag = stripTags(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '');
@@ -851,6 +922,8 @@ export async function fetchAndImportLolibraryUrl(rawUrl: string, uploadsDir: str
     const html = decodeHtmlBuffer(buf, res.headers.get('content-type') || '');
     if (kind === 'tokyokawaiilife') {
       parsed = parseTokyoKawaiiLifeHtml(html, validUrl.toString());
+    } else if (kind === 'rojita') {
+      parsed = parseRojitaHtml(html, validUrl.toString());
     } else if (kind === 'lilimpark') {
       parsed = parseLilimparkHtml(html, validUrl.toString());
     } else if (kind === 'acrotokyo') {

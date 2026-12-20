@@ -748,7 +748,7 @@ export function ItemFormModal({
                   required
                   value={loliUrl}
                   onChange={(e) => setLoliUrl(e.target.value)}
-                  placeholder="粘贴 Lolibrary / Liz Lisa / 梦展望 / MA*RS / GALFY / KRY / DimMoire / Amilige / REFLEM 商品链接"
+                  placeholder="粘贴 Lolibrary / Liz Lisa / 梦展望 / ROJITA / MA*RS / GALFY / KRY / DimMoire / Amilige / REFLEM 商品链接"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] bg-white text-sm focus:outline-none focus:border-[var(--accent)]"
                 />
               </div>

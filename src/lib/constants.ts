@@ -154,6 +154,7 @@ export const SUPPORTED_IMPORT_STORES = [
   { label: 'Lolibrary', href: 'https://lolibrary.org/' },
   { label: 'Liz Lisa', href: 'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/c/all-dresses' },
   { label: '梦展望', href: 'https://dreamvs.jp/collections/dearmylove' },
+  { label: 'ROJITA', href: 'https://rlab-store.jp/c/ROJITA' },
   { label: 'MA*RS', href: 'https://lilimpark.jp/' },
   { label: 'GALFY', href: 'https://www.acrotokyo.com/c/select/galfy' },
   { label: 'KRY', href: 'https://www.kry.tokyo/' },

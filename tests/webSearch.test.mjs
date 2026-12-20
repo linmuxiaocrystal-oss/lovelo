@@ -9,6 +9,11 @@ import {
   scoreWebCandidateDomain,
   validatePublicHttpsUrl,
 } from '../dist/server/webSearch.js';
+import {
+  detectImportSource,
+  parseRojitaHtml,
+  validateLolibraryItemUrl,
+} from '../dist/server/lolibrary.js';
 
 test('SSRF guards reject private/reserved IPs and non-https/local URLs', async () => {
   assert.equal(isPrivateOrReservedIp('127.0.0.1'), true);
@@ -85,4 +90,38 @@ test('Conditional apparel-domain scoping wraps only bare ambiguous queries', () 
   );
   assert.equal(buildScopedFashionTextQuery('草莓蛋糕 JSK'), '草莓蛋糕 JSK');
   assert.equal(buildScopedFashionTextQuery('REFLEM 卫衣'), 'REFLEM 卫衣');
+});
+
+test('ROJITA (Rlab store) URL validation and HTML parser extract title, brand, xl image, and price', () => {
+  const valid = validateLolibraryItemUrl('https://rlab-store.jp/c/ROJITA/1643577');
+  assert.equal(detectImportSource(valid), 'rojita');
+  assert.throws(() => validateLolibraryItemUrl('https://rlab-store.jp/c/ROJITA'));
+
+  const sampleHtml = `
+    <html>
+      <head>
+        <title>BIGリボンパイピングティアードワンピース | Rlab store</title>
+      </head>
+      <body>
+        <span class="fs-c-price__value">12,100</span>
+        <img src="https://rojita.itembox.cloud/product/042/000000004244/000000004244-01.jpg?size&#x3D;xs&amp;w&#x3D;MTAw" />
+        <img src="https://rojita.itembox.cloud/product/042/000000004244/000000004244-01.jpg?size&#x3D;xl&amp;w&#x3D;MTIwMA" />
+        <img src="https://rojita.itembox.cloud/product/042/000000004244/000000004244-02.jpg?size&#x3D;l&amp;w&#x3D;ODAw" />
+      </body>
+    </html>
+  `;
+  const parsed = parseRojitaHtml(sampleHtml, 'https://rlab-store.jp/c/ROJITA/1643577');
+  assert.equal(parsed.name, 'BIGリボンパイピングティアードワンピース');
+  assert.equal(parsed.brand, 'ROJITA');
+  assert.equal(parsed.category, 'OP');
+  assert.equal(parsed.style_tag, '量产系');
+  assert.equal(parsed.imageUrls.length, 2);
+  assert.match(parsed.imageUrls[0], /size=xl/i);
+  assert.match(parsed.notes, /12,100/);
+
+  const couture = parseRojitaHtml(
+    '<title>レース襟ワンピース | Rlab store</title>',
+    'https://rlab-store.jp/c/couture/1649999',
+  );
+  assert.equal(couture.brand, 'couture BY ROJITA');
 });
