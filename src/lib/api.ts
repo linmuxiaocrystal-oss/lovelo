@@ -13,6 +13,8 @@ export interface UserSelf {
   hide_prices_from_friends: boolean;
   is_demo: boolean;
   bows: number;
+  email?: string;
+  email_verified?: boolean;
   created_at: string;
 }
 
@@ -184,6 +186,8 @@ export interface AdminUserRecord {
   is_demo: boolean;
   is_disabled: boolean;
   bows: number;
+  email?: string;
+  email_verified?: boolean;
   inviter_nickname: string | null;
   created_at: string;
   item_count: number;
@@ -237,6 +241,22 @@ export interface AiStatus {
   bow_cost: number;
   is_admin_exempt: boolean;
   user_bows: number;
+}
+
+export type MailProvider = '' | 'smtp' | 'resend';
+
+export interface MailSettingsAdmin {
+  enabled: boolean;
+  provider: MailProvider;
+  smtp_host: string;
+  smtp_port: number;
+  smtp_secure: boolean;
+  smtp_user: string;
+  has_smtp_pass: boolean;
+  smtp_pass_masked: string;
+  has_resend_api_key: boolean;
+  resend_api_key_masked: string;
+  from: string;
 }
 
 export type SearchEngineProvider = '' | 'serper' | 'serpapi' | 'searchapi';
@@ -378,8 +398,77 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     }),
-  register: (payload: { username: string; password: string; nickname: string; inviteCode?: string }) =>
+  register: (payload: {
+    username: string;
+    password: string;
+    nickname: string;
+    email?: string;
+    inviteCode?: string;
+  }) =>
     request<{ user: UserSelf }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getRecoveryStatus: () => request<{ emailResetEnabled: boolean }>('/auth/recovery-status'),
+  sendEmailBindCode: (email: string) =>
+    request<{ ok: boolean; message: string }>('/auth/email/send-code', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  verifyEmailBind: (email: string, code: string) =>
+    request<{ user: UserSelf }>('/auth/email/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    }),
+  requestPasswordReset: (email: string) =>
+    request<{ ok: boolean; message: string }>('/auth/password-reset/request', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  confirmPasswordReset: (email: string, code: string, newPassword: string) =>
+    request<{ ok: boolean }>('/auth/password-reset/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, newPassword }),
+    }),
+  verifyResetToken: (token: string) =>
+    request<{ valid: boolean; nickname: string; usernameMasked: string; expires_at: string }>(
+      `/auth/reset-token/verify?token=${encodeURIComponent(token)}`,
+    ),
+  confirmResetToken: (token: string, newPassword: string) =>
+    request<{ ok: boolean }>('/auth/reset-token/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
+    }),
+  adminGetMailSettings: () => request<{ settings: MailSettingsAdmin }>('/admin/mail-settings'),
+  adminUpdateMailSettings: (payload: {
+    enabled?: boolean;
+    provider?: MailProvider;
+    smtp_host?: string;
+    smtp_port?: number;
+    smtp_secure?: boolean;
+    smtp_user?: string;
+    smtp_pass?: string;
+    clear_smtp_pass?: boolean;
+    resend_api_key?: string;
+    clear_resend_api_key?: boolean;
+    from?: string;
+  }) =>
+    request<{ settings: MailSettingsAdmin }>('/admin/mail-settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  adminTestMailSettings: (payload: {
+    to: string;
+    provider?: MailProvider;
+    smtp_host?: string;
+    smtp_port?: number;
+    smtp_secure?: boolean;
+    smtp_user?: string;
+    smtp_pass?: string;
+    resend_api_key?: string;
+    from?: string;
+  }) =>
+    request<{ ok: boolean; error?: string }>('/admin/mail-settings/test', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -569,6 +658,10 @@ export const api = {
     request<{ ok: boolean }>(`/admin/users/${id}/reset-password`, {
       method: 'POST',
       body: JSON.stringify({ newPassword }),
+    }),
+  adminCreateResetLink: (id: number) =>
+    request<{ token: string; expires_at: string }>(`/admin/users/${id}/reset-link`, {
+      method: 'POST',
     }),
   adminAdjustBows: (id: number, delta: number, note = '') =>
     request<{ user: AdminUserRecord; transaction: BowTransaction }>(`/admin/users/${id}/bows`, {

@@ -3,7 +3,9 @@ import { Link, Navigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Ban,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Eye,
   KeyRound,
@@ -20,7 +22,7 @@ import { LaceDivider } from '../components/LaceDivider';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { api, type AdminUserRecord } from '../lib/api';
-import { assetUrl } from '../lib/config';
+import { assetUrl, publicPasswordResetLink } from '../lib/config';
 
 function formatDateTime(iso: string | null) {
   if (!iso) return '尚未登录记录';
@@ -40,8 +42,12 @@ export function UsersAdminPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const [detailUser, setDetailUser] = useState<AdminUserRecord | null>(null);
-  const [resetTarget, setResetTarget] = useState<AdminUserRecord | null>(null);
-  const [newPassword, setNewPassword] = useState('');
+  const [resetLinkModal, setResetLinkModal] = useState<{
+    user: AdminUserRecord;
+    url: string;
+    expiresAt: string;
+  } | null>(null);
+  const [copiedResetLink, setCopiedResetLink] = useState(false);
   const [bowTarget, setBowTarget] = useState<AdminUserRecord | null>(null);
   const [bowDelta, setBowDelta] = useState('5');
   const [bowNote, setBowNote] = useState('');
@@ -115,21 +121,31 @@ export function UsersAdminPage() {
     }
   };
 
-  const handleResetPassword = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!resetTarget) return;
-    setBusyId(resetTarget.id);
+  const handleCreateResetLink = async (target: AdminUserRecord) => {
+    setBusyId(target.id);
     setError('');
     setNotice('');
     try {
-      await api.adminResetUserPassword(resetTarget.id, newPassword);
-      setNotice(`已为「${resetTarget.nickname}」重置密码`);
-      setResetTarget(null);
-      setNewPassword('');
+      const res = await api.adminCreateResetLink(target.id);
+      const url = publicPasswordResetLink(res.token);
+      setCopiedResetLink(false);
+      setResetLinkModal({ user: target, url, expiresAt: res.expires_at });
+      setNotice(`已为「${target.nickname}」生成 30 分钟一次性重置链接`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '重置密码失败');
+      setError(err instanceof Error ? err.message : '生成重置链接失败');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleCopyResetLink = async () => {
+    if (!resetLinkModal) return;
+    try {
+      await navigator.clipboard.writeText(resetLinkModal.url);
+      setCopiedResetLink(true);
+      window.setTimeout(() => setCopiedResetLink(false), 1800);
+    } catch {
+      // ignore clipboard errors
     }
   };
 
@@ -323,14 +339,12 @@ export function UsersAdminPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setResetTarget(u);
-                        setNewPassword('');
-                      }}
-                      className="btn-soft inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
+                      disabled={busyId === u.id}
+                      onClick={() => handleCreateResetLink(u)}
+                      className="btn-soft inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-60"
                     >
                       <KeyRound className="w-3.5 h-3.5 text-[var(--accent)]" />
-                      重置密码
+                      生成重置链接
                     </button>
                     <button
                       type="button"
@@ -485,6 +499,14 @@ export function UsersAdminPage() {
                   <div className="font-semibold tabular-nums mt-0.5">{detailUser.bows} 个</div>
                 </div>
                 <div>
+                  <div className="text-[var(--ink-muted)]">绑定邮箱</div>
+                  <div className="font-semibold mt-0.5 break-all">
+                    {detailUser.email
+                      ? `${detailUser.email}（${detailUser.email_verified ? '已验证' : '未验证'}）`
+                      : '未绑定'}
+                  </div>
+                </div>
+                <div>
                   <div className="text-[var(--ink-muted)]">邀请人</div>
                   <div className="font-semibold mt-0.5">{detailUser.inviter_nickname || '自主注册'}</div>
                 </div>
@@ -576,20 +598,20 @@ export function UsersAdminPage() {
         </div>
       )}
 
-      {/* Reset Password Modal */}
-      {resetTarget && (
+      {/* One-time Reset Link Modal */}
+      {resetLinkModal && (
         <div
           className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden">
+          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden">
             <div className="bg-[var(--surface-soft)]">
               <div className="px-6 py-4 flex items-center justify-between">
-                <h2 className="font-display text-xl font-bold">重置用户密码</h2>
+                <h2 className="font-display text-xl font-bold">一次性重置链接</h2>
                 <button
                   type="button"
-                  onClick={() => setResetTarget(null)}
+                  onClick={() => setResetLinkModal(null)}
                   className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-5 h-5" />
@@ -598,40 +620,32 @@ export function UsersAdminPage() {
               <LaceDivider />
             </div>
 
-            <form onSubmit={handleResetPassword} className="p-6 space-y-4">
-              <p className="text-xs text-[var(--ink-muted)]">
-                为 <strong>{resetTarget.nickname}</strong>（@{resetTarget.username}）设置新密码，重置后需重新登录。
+            <div className="p-6 space-y-4">
+              <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+                请将此链接发给 <strong>{resetLinkModal.user.nickname}</strong>（@{resetLinkModal.user.username}），由本人打开后设置新密码。链接仅限使用 <strong>1 次</strong>，有效期 <strong>30 分钟</strong>（至{' '}
+                {formatDateTime(resetLinkModal.expiresAt)}）。
               </p>
-              <div>
-                <label className="block text-sm font-semibold mb-1">新密码（至少 6 位）</label>
-                <input
-                  type="text"
-                  required
-                  minLength={6}
-                  maxLength={64}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="输入新的临时密码"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] text-sm"
-                />
+              <div className="px-3.5 py-2.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--border-lace)] text-xs font-mono text-[var(--ink)] break-all select-all">
+                {resetLinkModal.url}
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setResetTarget(null)}
+                  onClick={() => setResetLinkModal(null)}
                   className="btn-soft px-4 py-2 rounded-full text-sm font-semibold cursor-pointer"
                 >
-                  取消
+                  关闭
                 </button>
                 <button
-                  type="submit"
-                  disabled={busyId === resetTarget.id || newPassword.length < 6}
-                  className="btn-primary px-5 py-2 rounded-full text-sm font-semibold cursor-pointer disabled:opacity-60"
+                  type="button"
+                  onClick={handleCopyResetLink}
+                  className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold cursor-pointer"
                 >
-                  确认重置
+                  {copiedResetLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  {copiedResetLink ? '已复制链接' : '复制重置链接'}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}

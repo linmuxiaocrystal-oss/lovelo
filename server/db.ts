@@ -230,6 +230,31 @@ export function createDatabase(dbPath: string): Db {
     );
 
     CREATE INDEX IF NOT EXISTS idx_ai_logs_created ON ai_identify_logs(created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS email_verification_codes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      email TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_email_codes_lookup ON email_verification_codes(email, purpose, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_reset_tokens_user ON password_reset_tokens(user_id, expires_at);
   `);
 
   const cols = db.prepare('PRAGMA table_info(wardrobe_items)').all() as Array<{ name: string }>;
@@ -250,6 +275,16 @@ export function createDatabase(dbPath: string): Db {
   if (!userCols.some((c) => c.name === 'invite_code_used')) {
     db.exec("ALTER TABLE users ADD COLUMN invite_code_used TEXT NOT NULL DEFAULT ''");
   }
+  if (!userCols.some((c) => c.name === 'email')) {
+    db.exec("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''");
+  }
+  if (!userCols.some((c) => c.name === 'email_verified')) {
+    db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+  }
+
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_verified_email ON users(email) WHERE email <> '' AND email_verified = 1",
+  );
 
   return db;
 }

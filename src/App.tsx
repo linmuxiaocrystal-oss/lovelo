@@ -12,6 +12,12 @@ import { WardrobePage } from './pages/WardrobePage';
 const AiSettingsAdminPage = lazy(() =>
   import('./pages/AiSettingsAdminPage').then((m) => ({ default: m.AiSettingsAdminPage })),
 );
+const MailSettingsAdminPage = lazy(() =>
+  import('./pages/MailSettingsAdminPage').then((m) => ({ default: m.MailSettingsAdminPage })),
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })),
+);
 const AnnouncementsAdminPage = lazy(() =>
   import('./pages/AnnouncementsAdminPage').then((m) => ({ default: m.AnnouncementsAdminPage })),
 );
@@ -153,6 +159,7 @@ export function App() {
             }
           />
           <Route path="/invite/:code" element={<InviteRedirect />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/share/:slug" element={<PublicSharePage />} />
           <Route path="/download" element={<AppDownloadPage />} />
           <Route
@@ -264,6 +271,14 @@ export function App() {
             element={
               <RequireAuth>
                 <AiSettingsAdminPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/me/mail-settings"
+            element={
+              <RequireAuth>
+                <MailSettingsAdminPage />
               </RequireAuth>
             }
           />

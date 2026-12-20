@@ -20,6 +20,8 @@ export interface UserRow {
   bows: number;
   invited_by?: number | null;
   invite_code_used?: string;
+  email?: string;
+  email_verified?: number;
   created_at: string;
 }
 
@@ -106,6 +108,10 @@ export function createSession(db: Db, userId: number): string {
 
 export function deleteSession(db: Db, token: string): void {
   db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+}
+
+export function deleteAllUserSessions(db: Db, userId: number): void {
+  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
 }
 
 export function getSessionUser(db: Db, token: string | undefined): UserRow | undefined {
@@ -201,6 +207,8 @@ export function formatUserSelf(user: UserRow) {
     hide_prices_from_friends: Boolean(user.hide_prices_from_friends),
     is_demo: Boolean(user.is_demo),
     bows: Number(user.bows) || 0,
+    email: user.email || '',
+    email_verified: Boolean(user.email_verified),
     created_at: user.created_at,
   };
 }

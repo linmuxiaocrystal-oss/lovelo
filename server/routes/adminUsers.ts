@@ -1,6 +1,7 @@
+import crypto from 'node:crypto';
 import express from 'express';
 import { z } from 'zod';
-import { hashPassword, makeAuthMiddleware, type AuthedRequest } from '../auth.js';
+import { deleteAllUserSessions, hashPassword, makeAuthMiddleware, type AuthedRequest } from '../auth.js';
 import type { Db } from '../db.js';
 
 interface AdminUserQueryRow {
@@ -17,6 +18,8 @@ interface AdminUserQueryRow {
   is_demo: number;
   is_disabled: number;
   bows: number;
+  email: string;
+  email_verified: number;
   inviter_nickname: string | null;
   created_at: string;
   item_count: number;
@@ -60,6 +63,8 @@ function formatAdminUser(row: AdminUserQueryRow) {
     is_demo: Boolean(row.is_demo),
     is_disabled: Boolean(row.is_disabled),
     bows: Number(row.bows) || 0,
+    email: row.email || '',
+    email_verified: Boolean(row.email_verified),
     inviter_nickname: row.inviter_nickname || null,
     created_at: row.created_at,
     item_count: Number(row.item_count) || 0,
@@ -74,7 +79,7 @@ const ADMIN_USER_SELECT = `
   SELECT
     u.id, u.username, u.nickname, u.avatar_url, u.bio, u.role,
     u.friend_code, u.share_slug, u.public_share_enabled, u.hide_prices_from_friends,
-    u.is_demo, u.is_disabled, u.bows, u.created_at,
+    u.is_demo, u.is_disabled, u.bows, u.email, u.email_verified, u.created_at,
     inv.nickname AS inviter_nickname,
     (SELECT COUNT(*) FROM wardrobe_items w WHERE w.user_id = u.id) AS item_count,
     (SELECT COUNT(*) FROM wardrobe_items w WHERE w.user_id = u.id AND w.is_private = 0) AS public_item_count,
@@ -108,7 +113,8 @@ export function createAdminUsersRouter(db: Db) {
           (u) =>
             u.username.toLowerCase().includes(q) ||
             u.nickname.toLowerCase().includes(q) ||
-            u.friend_code.toLowerCase().includes(q),
+            u.friend_code.toLowerCase().includes(q) ||
+            u.email.toLowerCase().includes(q),
         )
       : allFormatted;
 
@@ -209,6 +215,45 @@ export function createAdminUsersRouter(db: Db) {
     }
 
     res.json({ ok: true });
+  });
+
+  router.post('/admin/users/:id/reset-link', requireAdmin, (req: AuthedRequest, res) => {
+    const targetId = Number(req.params.id);
+    if (!Number.isInteger(targetId)) {
+      res.status(400).json({ error: '无效的用户编号' });
+      return;
+    }
+
+    const existing = db.prepare('SELECT id, nickname FROM users WHERE id = ?').get(targetId) as
+      | { id: number; nickname: string }
+      | undefined;
+    if (!existing) {
+      res.status(404).json({ error: '未找到该用户' });
+      return;
+    }
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const expiresAt = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    db.exec('BEGIN');
+    try {
+      db.prepare(
+        'UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL',
+      ).run(nowIso, targetId);
+      db.prepare(
+        `INSERT INTO password_reset_tokens (token_hash, user_id, created_by, expires_at, used_at, created_at)
+         VALUES (?, ?, ?, ?, NULL, ?)`,
+      ).run(tokenHash, targetId, req.user!.id, expiresAt, nowIso);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    res.json({ token: rawToken, expires_at: expiresAt });
   });
 
   router.post('/admin/users/:id/bows', requireAdmin, (req: AuthedRequest, res) => {

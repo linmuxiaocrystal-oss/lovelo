@@ -45,3 +45,7 @@ export function publicInviteLink(code: string): string {
   const clean = code.trim().toUpperCase();
   return `${publicOrigin()}${BASE_PATH}/auth?invite=${encodeURIComponent(clean)}`;
 }
+
+export function publicPasswordResetLink(token: string): string {
+  return `${publicOrigin()}${BASE_PATH}/reset-password?token=${encodeURIComponent(token.trim())}`;
+}

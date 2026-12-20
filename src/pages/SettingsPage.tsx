@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ImagePlus, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ImagePlus, Mail, Trash2 } from 'lucide-react';
 import { AvatarCropModal } from '../components/AvatarCropModal';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { useFeedback } from '../components/FeedbackProvider';
@@ -22,6 +22,12 @@ export function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
+  const [bindEmail, setBindEmail] = useState(user?.email || '');
+  const [emailCode, setEmailCode] = useState('');
+  const [emailCooldown, setEmailCooldown] = useState(0);
+  const [sendingEmailCode, setSendingEmailCode] = useState(false);
+  const [verifyingEmail, setVerifyingEmail] = useState(false);
+
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -30,12 +36,55 @@ export function SettingsPage() {
   const [previewAvatar, setPreviewAvatar] = useState(false);
 
   useEffect(() => {
+    if (emailCooldown <= 0) return;
+    const t = window.setTimeout(() => setEmailCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [emailCooldown]);
+
+  useEffect(() => {
     if (!user) return;
     setNickname(user.nickname);
     setBio(user.bio);
     setAvatarUrl(user.avatar_url);
     setHidePrices(user.hide_prices_from_friends);
+    setBindEmail((prev) => prev || user.email || '');
   }, [user]);
+
+  const handleSendEmailCode = async () => {
+    setError('');
+    setNotice('');
+    if (!bindEmail.trim()) {
+      setError('请先填写邮箱地址');
+      return;
+    }
+    setSendingEmailCode(true);
+    try {
+      const res = await api.sendEmailBindCode(bindEmail.trim());
+      setNotice(res.message || '验证码已发送至邮箱');
+      setEmailCooldown(60);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '发送验证码失败');
+    } finally {
+      setSendingEmailCode(false);
+    }
+  };
+
+  const handleVerifyEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    setVerifyingEmail(true);
+    try {
+      const res = await api.verifyEmailBind(bindEmail.trim(), emailCode.trim());
+      setUser(res.user);
+      setEmailCode('');
+      setNotice('邮箱验证并绑定成功，可用于邮箱登录与找回密码');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '邮箱验证失败');
+    } finally {
+      setVerifyingEmail(false);
+    }
+  };
 
   const handleAvatarSelect = (e: ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
@@ -238,6 +287,74 @@ export function SettingsPage() {
               className="btn-primary px-6 py-2.5 rounded-full text-sm font-semibold cursor-pointer"
             >
               {saving ? '保存中...' : '保存设置'}
+            </button>
+          </div>
+        </form>
+
+        <form onSubmit={handleVerifyEmail} className="dollhouse-card p-5 sm:p-6 space-y-3.5">
+          <CornerFlourishes />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-bold flex items-center gap-2">
+              <Mail className="w-4 h-4 text-[var(--accent)]" />
+              邮箱与找回密码
+            </h2>
+            {user?.email_verified ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EEF8F2] text-[#397354] text-xs font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                已验证
+              </span>
+            ) : user?.email ? (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FFF5EC] text-[#A85F24] text-xs font-semibold">
+                待验证
+              </span>
+            ) : (
+              <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-soft)] text-[var(--ink-muted)] text-xs font-semibold">
+                未绑定
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[var(--ink-muted)]">
+            验证绑定后，可用邮箱登录，忘记密码时也可通过邮件验证码自助找回。
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="email"
+              required
+              value={bindEmail}
+              onChange={(e) => setBindEmail(e.target.value)}
+              placeholder="输入你的常用邮箱"
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] bg-white text-sm"
+            />
+            <button
+              type="button"
+              disabled={sendingEmailCode || emailCooldown > 0}
+              onClick={handleSendEmailCode}
+              className="btn-soft px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {emailCooldown > 0
+                ? `${emailCooldown}s 后重发`
+                : sendingEmailCode
+                  ? '发送中...'
+                  : '发送验证码'}
+            </button>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              required
+              inputMode="numeric"
+              maxLength={6}
+              value={emailCode}
+              onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="输入 6 位数字验证码"
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] bg-white text-sm font-mono tracking-widest"
+            />
+            <button
+              type="submit"
+              disabled={verifyingEmail || emailCode.length !== 6}
+              className="btn-primary px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {verifyingEmail ? '验证中...' : '验证并绑定'}
             </button>
           </div>
         </form>
