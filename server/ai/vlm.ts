@@ -348,13 +348,15 @@ export async function analyzeAndSelectWithAi(
   let resp = await callChatCompletion(
     endpoint,
     settings,
-    useQwenSearch ? { ...basePayload, enable_search: true } : basePayload,
-    45000,
+    useQwenSearch
+      ? { ...basePayload, enable_search: true, enable_thinking: false }
+      : basePayload,
+    60000,
   );
 
-  // If the endpoint rejects `enable_search`, retry once without it seamlessly.
+  // If the endpoint rejects Qwen-specific flags (`enable_search` / `enable_thinking`), retry once without them seamlessly.
   if (!resp.ok && useQwenSearch && (resp.status === 400 || resp.status === 422)) {
-    resp = await callChatCompletion(endpoint, settings, basePayload, 45000);
+    resp = await callChatCompletion(endpoint, settings, basePayload, 60000);
   }
 
   if (!resp.ok) {
