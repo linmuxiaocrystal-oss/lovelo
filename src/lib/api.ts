@@ -65,10 +65,66 @@ export interface ItemComment {
   id: number;
   item_id: number;
   user_id: number;
+  parent_id?: number | null;
+  reply_to_user_id?: number | null;
+  reply_to_nickname?: string | null;
   content: string;
   created_at: string;
   author_nickname: string;
   author_avatar: string;
+}
+
+export interface GuestbookReply {
+  id: number;
+  owner_id: number;
+  author_id: number;
+  parent_id: number | null;
+  reply_to_user_id: number | null;
+  reply_to_nickname: string | null;
+  content: string;
+  is_private: boolean;
+  is_pinned: boolean;
+  pinned_at: string | null;
+  created_at: string;
+  author_nickname: string;
+  author_avatar: string;
+}
+
+export interface GuestbookMessage extends GuestbookReply {
+  replies: GuestbookReply[];
+}
+
+export type SocialNotificationKind =
+  | 'guestbook_new'
+  | 'guestbook_reply'
+  | 'item_comment'
+  | 'item_comment_reply';
+
+export interface SocialNotification {
+  id: number;
+  recipient_id: number;
+  actor_id: number;
+  actor_nickname: string;
+  actor_avatar: string;
+  kind: SocialNotificationKind;
+  target_owner_id: number;
+  target_owner_nickname: string;
+  guestbook_id: number | null;
+  guestbook_root_id: number | null;
+  item_id: number | null;
+  item_comment_id: number | null;
+  item_name: string | null;
+  item_thumbnail: string;
+  is_private: boolean;
+  preview: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface SocialUnreadSummary {
+  unreadMessages: number;
+  pendingRequests: number;
+  totalBadge: number;
 }
 
 export interface CoordItemSummary {
@@ -121,6 +177,7 @@ export interface StatsSummary {
 export interface FriendEntry {
   friendship_id: number;
   public_item_count: number;
+  guestbook_count?: number;
   user: UserPublic;
 }
 
@@ -580,15 +637,61 @@ export const api = {
 
   toggleLike: (itemId: number) =>
     request<{ liked: boolean; like_count: number }>(`/items/${itemId}/like`, { method: 'POST' }),
-  addComment: (itemId: number, content: string) =>
+  addComment: (
+    itemId: number,
+    content: string,
+    options?: { parent_id?: number | null; reply_to_user_id?: number | null },
+  ) =>
     request<{ comment: ItemComment }>(`/items/${itemId}/comments`, {
       method: 'POST',
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({
+        content,
+        parent_id: options?.parent_id ?? undefined,
+        reply_to_user_id: options?.reply_to_user_id ?? undefined,
+      }),
     }),
   deleteComment: (itemId: number, commentId: number) =>
     request<{ ok: boolean }>(`/items/${itemId}/comments/${commentId}`, { method: 'DELETE' }),
   copyToWishlist: (itemId: number) =>
     request<{ item: WardrobeItem }>(`/items/${itemId}/copy-to-wishlist`, { method: 'POST' }),
+
+  getGuestbook: (userId: number) =>
+    request<{ owner: UserPublic; messages: GuestbookMessage[]; totalCount: number }>(
+      `/friends/${userId}/guestbook`,
+    ),
+  postGuestbookMessage: (
+    userId: number,
+    payload: {
+      content: string;
+      is_private?: boolean;
+      parent_id?: number | null;
+      reply_to_user_id?: number | null;
+    },
+  ) =>
+    request<{ message: GuestbookMessage | GuestbookReply }>(`/friends/${userId}/guestbook`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  toggleGuestbookPin: (id: number, pinned?: boolean) =>
+    request<{ ok: boolean; id: number; is_pinned: boolean; pinned_at: string | null }>(
+      `/guestbook/${id}/pin`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(typeof pinned === 'boolean' ? { pinned } : {}),
+      },
+    ),
+  deleteGuestbookMessage: (id: number) =>
+    request<{ ok: boolean }>(`/guestbook/${id}`, { method: 'DELETE' }),
+
+  getSocialUnreadCount: () => request<SocialUnreadSummary>('/notifications/unread-count'),
+  listNotifications: (limit = 50) =>
+    request<{ notifications: SocialNotification[]; unreadCount: number }>(
+      `/notifications?limit=${encodeURIComponent(String(limit))}`,
+    ),
+  markNotificationRead: (id: number) =>
+    request<{ ok: boolean; unreadCount: number }>(`/notifications/${id}/read`, { method: 'POST' }),
+  markAllNotificationsRead: () =>
+    request<{ ok: boolean; unreadCount: number }>('/notifications/read-all', { method: 'POST' }),
 
   getPublicShare: (slug: string) =>
     request<{ owner: UserPublic; items: WardrobeItem[]; coords: CoordEntry[] }>(

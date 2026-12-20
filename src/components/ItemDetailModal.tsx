@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence } from 'motion/react';
 import {
   BookmarkPlus,
@@ -8,6 +8,7 @@ import {
   Heart,
   Lock,
   MessageCircleHeart,
+  Reply,
   Share2,
   Trash2,
   X,
@@ -62,6 +63,12 @@ export function ItemDetailModal({
     Array<{ id: number; title: string; worn_date: string; occasion: string; photos: string[] }>
   >([]);
   const [commentText, setCommentText] = useState('');
+  const [replyTarget, setReplyTarget] = useState<{
+    parentId: number;
+    userId: number;
+    nickname: string;
+  } | null>(null);
+  const commentInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -134,12 +141,19 @@ export function ItemDetailModal({
     if (!commentText.trim() || !user) return;
     setBusy(true);
     try {
-      const res = await api.addComment(item.id, commentText.trim());
+      const res = await api.addComment(
+        item.id,
+        commentText.trim(),
+        replyTarget
+          ? { parent_id: replyTarget.parentId, reply_to_user_id: replyTarget.userId }
+          : undefined,
+      );
       setComments((prev) => [...prev, res.comment]);
       const updated = { ...item, comment_count: item.comment_count + 1 };
       setItem(updated);
       onUpdated?.(updated);
       setCommentText('');
+      setReplyTarget(null);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : '评论发送失败');
     } finally {
@@ -150,13 +164,42 @@ export function ItemDetailModal({
   const handleDeleteComment = async (commentId: number) => {
     try {
       await api.deleteComment(item.id, commentId);
-      setComments((prev) => prev.filter((c) => c.id !== commentId));
-      const updated = { ...item, comment_count: Math.max(0, item.comment_count - 1) };
+      let removedCount = 0;
+      setComments((prev) => {
+        const next = prev.filter((c) => c.id !== commentId && c.parent_id !== commentId);
+        removedCount = Math.max(1, prev.length - next.length);
+        return next;
+      });
+      if (replyTarget?.parentId === commentId) {
+        setReplyTarget(null);
+      }
+      const updated = { ...item, comment_count: Math.max(0, item.comment_count - removedCount) };
       setItem(updated);
       onUpdated?.(updated);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : '删除失败');
     }
+  };
+
+  const commentThreads = useMemo(() => {
+    const roots: ItemComment[] = [];
+    const byId = new Set(comments.map((c) => c.id));
+    const repliesMap = new Map<number, ItemComment[]>();
+    for (const c of comments) {
+      if (c.parent_id && byId.has(c.parent_id)) {
+        const arr = repliesMap.get(c.parent_id) || [];
+        arr.push(c);
+        repliesMap.set(c.parent_id, arr);
+      } else {
+        roots.push(c);
+      }
+    }
+    return roots.map((root) => ({ root, replies: repliesMap.get(root.id) || [] }));
+  }, [comments]);
+
+  const startReply = (parentId: number, userId: number, nickname: string) => {
+    setReplyTarget({ parentId, userId, nickname });
+    window.setTimeout(() => commentInputRef.current?.focus(), 20);
   };
 
   const handleCompleteBalance = async () => {
@@ -502,52 +545,152 @@ export function ItemDetailModal({
                 <span>留言（{comments.length}）</span>
               </div>
 
-              <div className="space-y-2.5 max-h-44 overflow-y-auto pr-1">
-                {comments.length === 0 ? (
+              <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                {commentThreads.length === 0 ? (
                   <p className="text-xs text-[var(--ink-muted)]">暂无留言</p>
                 ) : (
-                  comments.map((c) => (
+                  commentThreads.map(({ root, replies }) => (
                     <div
-                      key={c.id}
-                      className="p-3 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] text-sm"
+                      key={root.id}
+                      className="p-3 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] text-sm space-y-2"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-xs text-[var(--accent-hover)]">
-                          {c.author_nickname}
-                        </span>
-                        {(isOwner || user?.id === c.user_id) && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteComment(c.id)}
-                            className="text-xs text-[var(--ink-muted)] hover:text-[#B83B5E] cursor-pointer"
-                          >
-                            删除
-                          </button>
+                      <div className="flex items-start gap-2">
+                        {root.author_avatar ? (
+                          <img
+                            src={assetUrl(root.author_avatar)}
+                            alt={root.author_nickname}
+                            className="w-6 h-6 rounded-full object-cover border border-[var(--border-lace)] bg-white shrink-0 mt-0.5"
+                          />
+                        ) : (
+                          <span className="w-6 h-6 rounded-full bg-[var(--surface-blush)] text-[var(--accent-hover)] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            {(root.author_nickname || '？').slice(0, 1)}
+                          </span>
                         )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-xs text-[var(--accent-hover)] truncate">
+                              {root.author_nickname}
+                            </span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {user && !readOnlyPublic && (
+                                <button
+                                  type="button"
+                                  onClick={() => startReply(root.id, root.user_id, root.author_nickname)}
+                                  className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-white/90 border border-[var(--border-lace)] text-xs text-[var(--accent-hover)] font-medium hover:bg-[var(--surface-blush)] cursor-pointer transition-colors"
+                                >
+                                  <Reply className="w-3 h-3" />
+                                  回复
+                                </button>
+                              )}
+                              {(isOwner || user?.id === root.user_id) && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteComment(root.id)}
+                                  className="text-xs text-[var(--ink-muted)] hover:text-[#B83B5E] cursor-pointer"
+                                >
+                                  删除
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <p className="mt-0.5 text-[var(--ink)] break-words">{root.content}</p>
+                        </div>
                       </div>
-                      <p className="mt-1 text-[var(--ink)]">{c.content}</p>
+
+                      {replies.length > 0 && (
+                        <div className="pl-3 ml-2 border-l-2 border-[var(--border-lace)] space-y-2">
+                          {replies.map((rep) => (
+                            <div key={rep.id} className="flex items-start gap-2 text-xs">
+                              {rep.author_avatar ? (
+                                <img
+                                  src={assetUrl(rep.author_avatar)}
+                                  alt={rep.author_nickname}
+                                  className="w-5 h-5 rounded-full object-cover border border-[var(--border-lace)] bg-white shrink-0 mt-0.5"
+                                />
+                              ) : (
+                                <span className="w-5 h-5 rounded-full bg-white text-[var(--accent-hover)] text-[10px] font-bold flex items-center justify-center border border-[var(--border-lace)] shrink-0 mt-0.5">
+                                  {(rep.author_nickname || '？').slice(0, 1)}
+                                </span>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                    <span className="font-semibold text-[var(--ink)] truncate">
+                                      {rep.author_nickname}
+                                    </span>
+                                    {rep.reply_to_nickname && (
+                                      <span className="text-[var(--ink-muted)]">
+                                        回复 <span className="text-[var(--accent-hover)] font-medium">@{rep.reply_to_nickname}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    {user && !readOnlyPublic && (
+                                      <button
+                                        type="button"
+                                        onClick={() => startReply(root.id, rep.user_id, rep.author_nickname)}
+                                        className="px-2 py-0.5 rounded-full bg-white/90 border border-[var(--border-lace)] text-[11px] text-[var(--accent-hover)] font-medium hover:bg-[var(--surface-blush)] cursor-pointer transition-colors"
+                                      >
+                                        回复
+                                      </button>
+                                    )}
+                                    {(isOwner || user?.id === rep.user_id) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteComment(rep.id)}
+                                        className="text-[11px] text-[var(--ink-muted)] hover:text-[#B83B5E] cursor-pointer"
+                                      >
+                                        删除
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                                <p className="mt-0.5 text-[13px] text-[var(--ink)] break-words">{rep.content}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
               </div>
 
               {user && !readOnlyPublic && (
-                <form onSubmit={handleAddComment} className="mt-3 flex gap-2">
-                  <input
-                    type="text"
-                    value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="写一条留言..."
-                    maxLength={300}
-                    className="flex-1 px-3.5 py-2 rounded-full border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm"
-                  />
-                  <button
-                    type="submit"
-                    disabled={busy || !commentText.trim()}
-                    className="btn-primary px-4 py-2 rounded-full text-sm font-semibold cursor-pointer disabled:opacity-50"
-                  >
-                    发送
-                  </button>
+                <form onSubmit={handleAddComment} className="mt-3 space-y-2">
+                  {replyTarget && (
+                    <div className="flex items-center">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--surface-blush)] text-[var(--accent-hover)] text-xs font-medium">
+                        回复 @{replyTarget.nickname}
+                        <button
+                          type="button"
+                          onClick={() => setReplyTarget(null)}
+                          className="ml-0.5 hover:text-[#B83B5E] cursor-pointer"
+                          aria-label="取消回复"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      ref={commentInputRef}
+                      type="text"
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                      placeholder={replyTarget ? `回复 @${replyTarget.nickname}...` : '写一条留言...'}
+                      maxLength={300}
+                      className="flex-1 px-3.5 py-2 rounded-full border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy || !commentText.trim()}
+                      className="btn-primary px-4 py-2 rounded-full text-sm font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      发送
+                    </button>
+                  </div>
                 </form>
               )}
             </div>

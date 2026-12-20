@@ -205,6 +205,20 @@ export function WardrobePage() {
     }
   }, [searchParams, setSearchParams]);
 
+  useEffect(() => {
+    const rawItem = searchParams.get('item');
+    if (!rawItem || loading || items.length === 0) return;
+    const targetId = Number(rawItem);
+    if (!Number.isInteger(targetId)) return;
+    const found = items.find((i) => i.id === targetId);
+    if (found) {
+      setSelectedItem(found);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('item');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, loading, items]);
+
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = { all: items.length, owned: 0, preorder: 0, wishlist: 0, sold: 0 };
     for (const it of items) {

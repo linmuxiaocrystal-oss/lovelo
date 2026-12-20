@@ -263,10 +263,12 @@ export function createItemsRouter(db: Db) {
 
     const comments = db
       .prepare(
-        `SELECT c.id, c.item_id, c.user_id, c.content, c.created_at,
-                u.nickname AS author_nickname, u.avatar_url AS author_avatar
+        `SELECT c.id, c.item_id, c.user_id, c.parent_id, c.reply_to_user_id, c.content, c.created_at,
+                u.nickname AS author_nickname, u.avatar_url AS author_avatar,
+                ru.nickname AS reply_to_nickname
          FROM item_comments c
          JOIN users u ON u.id = c.user_id
+         LEFT JOIN users ru ON ru.id = c.reply_to_user_id
          WHERE c.item_id = ?
          ORDER BY c.created_at ASC, c.id ASC`,
       )

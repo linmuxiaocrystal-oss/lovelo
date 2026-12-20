@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
 import { ArrowLeft, Heart, Lock } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
+import { GuestbookBoard } from '../components/GuestbookBoard';
 import { ItemDetailModal } from '../components/ItemDetailModal';
 import { Layout } from '../components/Layout';
 import { MobileColsToggle } from '../components/MobileColsToggle';
@@ -20,16 +21,53 @@ import { IOS_PANEL_FADE, IOS_SPRING_PILL } from '../lib/motion';
 
 export function FriendWardrobePage() {
   const { userId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [owner, setOwner] = useState<UserPublic | null>(null);
   const [items, setItems] = useState<WardrobeItem[]>([]);
   const [coords, setCoords] = useState<CoordEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [tab, setTab] = useState<'items' | 'coords'>('items');
+  const initialTab = searchParams.get('tab');
+  const [tab, setTab] = useState<'items' | 'coords' | 'guestbook'>(
+    initialTab === 'guestbook' || initialTab === 'coords' ? initialTab : 'items',
+  );
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedItem, setSelectedItem] = useState<WardrobeItem | null>(null);
   const [mobileCols, setMobileCols] = useMobileCols();
+
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    if (t === 'guestbook' || t === 'coords' || t === 'items') {
+      setTab(t);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    const rawItem = searchParams.get('item');
+    if (!rawItem || loading || items.length === 0) return;
+    const targetId = Number(rawItem);
+    if (!Number.isInteger(targetId)) return;
+    const found = items.find((i) => i.id === targetId);
+    if (found) {
+      setSelectedItem(found);
+      setTab('items');
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('item');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, loading, items]);
+
+  const switchTab = (nextTab: 'items' | 'coords' | 'guestbook') => {
+    setTab(nextTab);
+    const next = new URLSearchParams(searchParams);
+    if (nextTab === 'items') {
+      next.delete('tab');
+    } else {
+      next.set('tab', nextTab);
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const loadCloset = useCallback(async () => {
     if (!userId) return;
@@ -108,11 +146,11 @@ export function FriendWardrobePage() {
                 </div>
               </div>
 
-              <div className="inline-flex p-1 rounded-full bg-white/90 border border-[var(--border-lace)] self-start">
+              <div className="inline-flex p-1 rounded-full bg-white/90 border border-[var(--border-lace)] self-start max-w-full overflow-x-auto no-scrollbar">
                 <button
                   type="button"
-                  onClick={() => setTab('items')}
-                  className={`chip-press relative px-4 py-1.5 rounded-full text-sm font-semibold cursor-pointer ${
+                  onClick={() => switchTab('items')}
+                  className={`chip-press relative px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer ${
                     tab === 'items' ? 'text-white' : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                   }`}
                 >
@@ -127,8 +165,8 @@ export function FriendWardrobePage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTab('coords')}
-                  className={`chip-press relative px-4 py-1.5 rounded-full text-sm font-semibold cursor-pointer ${
+                  onClick={() => switchTab('coords')}
+                  className={`chip-press relative px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer ${
                     tab === 'coords' ? 'text-white' : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                   }`}
                 >
@@ -140,6 +178,22 @@ export function FriendWardrobePage() {
                     />
                   )}
                   <span className="relative z-10">穿搭日记 ({coords.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchTab('guestbook')}
+                  className={`chip-press relative px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer ${
+                    tab === 'guestbook' ? 'text-white' : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {tab === 'guestbook' && (
+                    <m.span
+                      layoutId="friend-wardrobe-tab-pill"
+                      transition={IOS_SPRING_PILL}
+                      className="absolute inset-0 rounded-full glass-accent-pill"
+                    />
+                  )}
+                  <span className="relative z-10">留言板</span>
                 </button>
               </div>
             </div>
@@ -291,6 +345,8 @@ export function FriendWardrobePage() {
                   </div>
                 )}
               </>
+            ) : tab === 'guestbook' ? (
+              <GuestbookBoard ownerId={owner.id} ownerNickname={owner.nickname} />
             ) : coords.length === 0 ? (
               <div className="lace-card p-8 text-center text-sm text-[var(--ink-muted)]">
                 TA 还没有公开的穿搭日记

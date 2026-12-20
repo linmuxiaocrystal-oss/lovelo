@@ -4,6 +4,7 @@ import { AnnouncementModal } from './components/AnnouncementModal';
 import { FeedbackProvider } from './components/FeedbackProvider';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { MotionProvider } from './context/MotionContext';
+import { SocialProvider } from './context/SocialContext';
 import { BASE_PATH, PENDING_INVITE_STORAGE_KEY } from './lib/config';
 import { initNativeShell, minimizeNativeApp } from './lib/native';
 import { AuthPage } from './pages/AuthPage';
@@ -143,6 +144,7 @@ function NativeBridge() {
 export function App() {
   return (
     <AuthProvider>
+      <SocialProvider>
       <MotionProvider>
         <FeedbackProvider>
         <BrowserRouter basename={BASE_PATH || '/'}>
@@ -298,6 +300,7 @@ export function App() {
       </BrowserRouter>
         </FeedbackProvider>
       </MotionProvider>
+      </SocialProvider>
     </AuthProvider>
   );
 }

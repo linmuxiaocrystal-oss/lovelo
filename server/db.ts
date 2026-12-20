@@ -169,7 +169,38 @@ export function createDatabase(dbPath: string): Db {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       item_id INTEGER NOT NULL REFERENCES wardrobe_items(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      parent_id INTEGER REFERENCES item_comments(id) ON DELETE CASCADE,
+      reply_to_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
       content TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS guestbook_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      parent_id INTEGER REFERENCES guestbook_messages(id) ON DELETE CASCADE,
+      reply_to_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      content TEXT NOT NULL,
+      is_private INTEGER NOT NULL DEFAULT 0,
+      is_pinned INTEGER NOT NULL DEFAULT 0,
+      pinned_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS social_notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      actor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      target_owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      guestbook_id INTEGER REFERENCES guestbook_messages(id) ON DELETE CASCADE,
+      guestbook_root_id INTEGER REFERENCES guestbook_messages(id) ON DELETE CASCADE,
+      item_id INTEGER REFERENCES wardrobe_items(id) ON DELETE CASCADE,
+      item_comment_id INTEGER REFERENCES item_comments(id) ON DELETE CASCADE,
+      is_private INTEGER NOT NULL DEFAULT 0,
+      preview TEXT NOT NULL DEFAULT '',
+      is_read INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
 
@@ -177,6 +208,9 @@ export function createDatabase(dbPath: string): Db {
     CREATE INDEX IF NOT EXISTS idx_coords_user ON coords(user_id);
     CREATE INDEX IF NOT EXISTS idx_friendships_pair ON friendships(requester_id, addressee_id);
     CREATE INDEX IF NOT EXISTS idx_comments_item ON item_comments(item_id);
+    CREATE INDEX IF NOT EXISTS idx_guestbook_owner ON guestbook_messages(owner_id, parent_id, is_pinned DESC, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_guestbook_parent ON guestbook_messages(parent_id, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_social_notif_recipient ON social_notifications(recipient_id, is_read, created_at DESC, id DESC);
 
     CREATE TABLE IF NOT EXISTS feedback_messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -281,6 +315,15 @@ export function createDatabase(dbPath: string): Db {
   if (!userCols.some((c) => c.name === 'email_verified')) {
     db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
   }
+
+  const commentCols = db.prepare('PRAGMA table_info(item_comments)').all() as Array<{ name: string }>;
+  if (!commentCols.some((c) => c.name === 'parent_id')) {
+    db.exec('ALTER TABLE item_comments ADD COLUMN parent_id INTEGER REFERENCES item_comments(id) ON DELETE CASCADE');
+  }
+  if (!commentCols.some((c) => c.name === 'reply_to_user_id')) {
+    db.exec('ALTER TABLE item_comments ADD COLUMN reply_to_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_comments_parent ON item_comments(parent_id);');
 
   db.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_verified_email ON users(email) WHERE email <> '' AND email_verified = 1",

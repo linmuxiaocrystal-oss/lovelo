@@ -10,6 +10,7 @@ import { createAnnouncementsRouter } from './routes/announcements.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createCatalogRouter } from './routes/catalog.js';
 import { createFeedbackRouter } from './routes/feedback.js';
+import { createGuestbookRouter } from './routes/guestbook.js';
 import { createCoordsRouter } from './routes/coords.js';
 import { createItemsRouter } from './routes/items.js';
 import { createSocialRouter } from './routes/social.js';
@@ -50,6 +51,7 @@ export function createApp({ db, uploadsDir, basePath, clientDistDir }: CreateApp
   subRouter.use('/api', createItemsRouter(db));
   subRouter.use('/api', createCoordsRouter(db));
   subRouter.use('/api', createSocialRouter(db));
+  subRouter.use('/api', createGuestbookRouter(db));
 
   subRouter.use(
     '/uploads',

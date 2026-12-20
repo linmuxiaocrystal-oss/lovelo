@@ -10,10 +10,13 @@ import {
 } from '../auth.js';
 import type { Db } from '../db.js';
 import { queryUserCoords } from './coords.js';
+import { createSocialNotification } from './guestbook.js';
 import { getSingleEnrichedItem, queryEnrichedItems } from './items.js';
 
 const commentSchema = z.object({
   content: z.string().trim().min(1, '评论内容不能为空').max(300, '评论最多 300 字'),
+  parent_id: z.number().int().positive().nullable().optional(),
+  reply_to_user_id: z.number().int().positive().nullable().optional(),
 });
 
 export function createSocialRouter(db: Db) {
@@ -26,13 +29,18 @@ export function createSocialRouter(db: Db) {
     const acceptedRows = db
       .prepare(
         `SELECT f.id AS friendship_id, u.*,
-                (SELECT COUNT(*) FROM wardrobe_items w WHERE w.user_id = u.id AND w.is_private = 0) AS public_item_count
+                (SELECT COUNT(*) FROM wardrobe_items w WHERE w.user_id = u.id AND w.is_private = 0) AS public_item_count,
+                (SELECT COUNT(*) FROM guestbook_messages gm
+                 WHERE gm.owner_id = u.id AND gm.parent_id IS NULL
+                   AND (gm.is_private = 0 OR gm.author_id = ?)) AS guestbook_count
          FROM friendships f
          JOIN users u ON u.id = CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END
          WHERE f.status = 'accepted' AND (f.requester_id = ? OR f.addressee_id = ?)
          ORDER BY u.nickname ASC`,
       )
-      .all(me, me, me) as unknown as Array<UserRow & { friendship_id: number; public_item_count: number }>;
+      .all(me, me, me, me) as unknown as Array<
+      UserRow & { friendship_id: number; public_item_count: number; guestbook_count: number }
+    >;
 
     const incomingRows = db
       .prepare(
@@ -58,6 +66,7 @@ export function createSocialRouter(db: Db) {
       friends: acceptedRows.map((r) => ({
         friendship_id: r.friendship_id,
         public_item_count: Number(r.public_item_count) || 0,
+        guestbook_count: Number(r.guestbook_count) || 0,
         user: formatUserPublic(r),
       })),
       incomingRequests: incomingRows.map((r) => ({
@@ -246,10 +255,12 @@ export function createSocialRouter(db: Db) {
 
     const comments = db
       .prepare(
-        `SELECT c.id, c.item_id, c.user_id, c.content, c.created_at,
-                u.nickname AS author_nickname, u.avatar_url AS author_avatar
+        `SELECT c.id, c.item_id, c.user_id, c.parent_id, c.reply_to_user_id, c.content, c.created_at,
+                u.nickname AS author_nickname, u.avatar_url AS author_avatar,
+                ru.nickname AS reply_to_nickname
          FROM item_comments c
          JOIN users u ON u.id = c.user_id
+         LEFT JOIN users ru ON ru.id = c.reply_to_user_id
          WHERE c.item_id = ?
          ORDER BY c.created_at ASC, c.id ASC`,
       )
@@ -258,8 +269,9 @@ export function createSocialRouter(db: Db) {
   });
 
   router.post('/items/:id/comments', requireAuth, (req: AuthedRequest, res) => {
+    const me = req.user!.id;
     const itemId = Number(req.params.id);
-    const result = getSingleEnrichedItem(db, itemId, req.user!.id);
+    const result = getSingleEnrichedItem(db, itemId, me);
     if (!result) {
       res.status(404).json({ error: '未找到该单品或暂无权限评论' });
       return;
@@ -271,20 +283,94 @@ export function createSocialRouter(db: Db) {
       return;
     }
 
+    const { content, parent_id, reply_to_user_id } = parsed.data;
+    let effectiveParentId: number | null = null;
+    let effectiveReplyToUserId: number | null = null;
+    let rootAuthorId: number | null = null;
+
+    if (parent_id) {
+      const target = db
+        .prepare('SELECT id, user_id, parent_id FROM item_comments WHERE id = ? AND item_id = ?')
+        .get(parent_id, itemId) as { id: number; user_id: number; parent_id: number | null } | undefined;
+
+      if (!target) {
+        res.status(404).json({ error: '未找到要回复的评论' });
+        return;
+      }
+
+      effectiveParentId = target.parent_id ?? target.id;
+      if (target.parent_id !== null) {
+        const rootRow = db
+          .prepare('SELECT user_id FROM item_comments WHERE id = ? AND item_id = ?')
+          .get(target.parent_id, itemId) as { user_id: number } | undefined;
+        rootAuthorId = rootRow?.user_id ?? null;
+      } else {
+        rootAuthorId = target.user_id;
+      }
+
+      const candidateReplyTo = reply_to_user_id ?? target.user_id;
+      if (Number.isInteger(candidateReplyTo) && candidateReplyTo > 0) {
+        const exists = db.prepare('SELECT 1 FROM users WHERE id = ?').get(candidateReplyTo);
+        effectiveReplyToUserId = exists ? candidateReplyTo : target.user_id;
+      } else {
+        effectiveReplyToUserId = target.user_id;
+      }
+    }
+
     const now = new Date().toISOString();
     const insertRes = db
-      .prepare('INSERT INTO item_comments (item_id, user_id, content, created_at) VALUES (?, ?, ?, ?)')
-      .run(itemId, req.user!.id, parsed.data.content, now);
+      .prepare(
+        `INSERT INTO item_comments (item_id, user_id, parent_id, reply_to_user_id, content, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(itemId, me, effectiveParentId, effectiveReplyToUserId, content, now);
+
+    const newCommentId = Number(insertRes.lastInsertRowid);
+
+    if (effectiveParentId === null) {
+      if (me !== result.owner.id) {
+        createSocialNotification(db, {
+          recipientId: result.owner.id,
+          actorId: me,
+          kind: 'item_comment',
+          targetOwnerId: result.owner.id,
+          itemId,
+          itemCommentId: newCommentId,
+          isPrivate: false,
+          preview: content,
+          createdAt: now,
+        });
+      }
+    } else {
+      const seen = new Set<number>();
+      for (const recipientId of [effectiveReplyToUserId, rootAuthorId, result.owner.id]) {
+        if (!recipientId || recipientId === me || seen.has(recipientId)) continue;
+        seen.add(recipientId);
+        createSocialNotification(db, {
+          recipientId,
+          actorId: me,
+          kind: 'item_comment_reply',
+          targetOwnerId: result.owner.id,
+          itemId,
+          itemCommentId: newCommentId,
+          isPrivate: false,
+          preview: content,
+          createdAt: now,
+        });
+      }
+    }
 
     const comment = db
       .prepare(
-        `SELECT c.id, c.item_id, c.user_id, c.content, c.created_at,
-                u.nickname AS author_nickname, u.avatar_url AS author_avatar
+        `SELECT c.id, c.item_id, c.user_id, c.parent_id, c.reply_to_user_id, c.content, c.created_at,
+                u.nickname AS author_nickname, u.avatar_url AS author_avatar,
+                ru.nickname AS reply_to_nickname
          FROM item_comments c
          JOIN users u ON u.id = c.user_id
+         LEFT JOIN users ru ON ru.id = c.reply_to_user_id
          WHERE c.id = ?`,
       )
-      .get(Number(insertRes.lastInsertRowid));
+      .get(newCommentId);
 
     res.status(201).json({ comment });
   });

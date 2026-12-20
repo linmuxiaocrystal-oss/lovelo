@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useSocial } from '../context/SocialContext';
 import { assetUrl } from '../lib/config';
 import {
   IOS_PAGE_POP,
@@ -49,7 +50,9 @@ export function Layout({
   onQuickAdd?: () => void;
 }) {
   const { user } = useAuth();
+  const { totalBadge } = useSocial();
   const location = useLocation();
+  const badgeText = totalBadge > 99 ? '99+' : String(totalBadge);
   const navigate = useNavigate();
 
   const [env] = useState(() => detectClientEnv());
@@ -144,7 +147,17 @@ export function Layout({
                             className="absolute inset-0 rounded-full glass-dock-thumb"
                           />
                         )}
-                        <span className="relative z-10">{item.label}</span>
+                        <span className="relative z-10 inline-flex items-center gap-1">
+                          <span>{item.label}</span>
+                          {item.to === '/friends' && totalBadge > 0 && (
+                            <span
+                              aria-label={`${totalBadge} 条未读提醒`}
+                              className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--accent)] text-white text-[10px] font-bold leading-none flex items-center justify-center shadow-xs tabular-nums"
+                            >
+                              {badgeText}
+                            </span>
+                          )}
+                        </span>
                       </>
                     );
                   }}
@@ -305,11 +318,21 @@ export function Layout({
                           className="absolute inset-0 rounded-[26px] glass-dock-thumb"
                         />
                       )}
-                      <Icon
-                        className={`relative z-10 w-5 h-5 transition-transform duration-300 ease-[var(--ease-ios)] ${
-                          active ? '-translate-y-0.5 scale-105' : ''
-                        }`}
-                      />
+                      <span className="relative z-10">
+                        <Icon
+                          className={`w-5 h-5 transition-transform duration-300 ease-[var(--ease-ios)] ${
+                            active ? '-translate-y-0.5 scale-105' : ''
+                          }`}
+                        />
+                        {item.to === '/friends' && totalBadge > 0 && (
+                          <span
+                            aria-label={`${totalBadge} 条未读提醒`}
+                            className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--accent)] text-white text-[9px] font-bold leading-none flex items-center justify-center shadow-xs tabular-nums"
+                          >
+                            {badgeText}
+                          </span>
+                        )}
+                      </span>
                       <span className="relative z-10">{item.label}</span>
                     </>
                   );
