@@ -4,10 +4,11 @@ import { m } from 'motion/react';
 import { AppDownloadPanel } from '../components/AppDownloadPanel';
 import { CameoBrand, CornerFlourishes } from '../components/DollhouseDecor';
 import { LaceDivider } from '../components/LaceDivider';
+import { SmoothHeight } from '../components/SmoothHeight';
 import { useAuth } from '../context/AuthContext';
 import { assetUrl } from '../lib/config';
 import { APP_VERSION, detectClientEnv, type ClientEnv } from '../lib/native';
-import { IOS_SPRING_PILL } from '../lib/motion';
+import { IOS_PANEL_FADE, IOS_SPRING_PILL } from '../lib/motion';
 
 const ENV_SWITCHER: Array<{ key: ClientEnv; label: string }> = [
   { key: 'android', label: '安卓' },
@@ -57,7 +58,15 @@ export function AppDownloadPage() {
         </section>
 
         <section className="lace-card p-5 sm:p-6">
-          <AppDownloadPanel env={activeEnv} />
+          <SmoothHeight>
+            <m.div
+              key={activeEnv}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0, transition: IOS_PANEL_FADE }}
+            >
+              <AppDownloadPanel env={activeEnv} />
+            </m.div>
+          </SmoothHeight>
         </section>
 
         <div className="flex items-center justify-center gap-2 text-xs text-[var(--ink-muted)]">

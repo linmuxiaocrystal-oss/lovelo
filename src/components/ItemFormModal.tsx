@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
 import {
@@ -22,6 +22,7 @@ import { ImageLightbox } from './ImageLightbox';
 import { LaceDivider } from './LaceDivider';
 import { AiMagicWand } from './MotionEffects';
 import { MotionSheetModal } from './MotionOverlay';
+import { SmoothHeight } from './SmoothHeight';
 import { useAuth } from '../context/AuthContext';
 import { useMotion } from '../context/MotionContext';
 import { IOS_PANEL_FADE, IOS_SPRING_PILL } from '../lib/motion';
@@ -90,6 +91,7 @@ export function ItemFormModal({
 }: ItemFormModalProps) {
   const { user, setUser } = useAuth();
   const { motionOn } = useMotion();
+  const topSectionRef = useRef<HTMLDivElement | null>(null);
   const isEdit = Boolean(initialItem);
   const [entryMode, setEntryMode] = useState<EntryMode>('manual');
 
@@ -590,71 +592,80 @@ export function ItemFormModal({
     >
       {(dragControls) => (
         <>
-          <div
-            className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
-            onPointerDown={(e) => {
-              if ((e.target as HTMLElement).closest('button')) return;
-              dragControls.start(e);
-            }}
-          >
-            <div className="sm:hidden pt-2 flex justify-center">
-              <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+          <div ref={topSectionRef} className="shrink-0">
+            <div
+              className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto"
+              onPointerDown={(e) => {
+                if ((e.target as HTMLElement).closest('button')) return;
+                dragControls.start(e);
+              }}
+            >
+              <div className="sm:hidden pt-2 flex justify-center">
+                <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+              </div>
+              <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
+                <h2 className="font-display text-xl font-bold text-[var(--ink)]">
+                  {isEdit ? '编辑单品' : '新增单品'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center text-[var(--ink-muted)] cursor-pointer"
+                  aria-label="关闭"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <LaceDivider />
             </div>
-            <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold text-[var(--ink)]">
-                {isEdit ? '编辑单品' : '新增单品'}
-              </h2>
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center text-[var(--ink-muted)] cursor-pointer"
-                aria-label="关闭"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <LaceDivider />
-          </div>
 
-          <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
-            {/* 4-mode segmented switcher */}
+            {/* 4-mode segmented switcher pinned below header */}
             {!isEdit && (
-              <div className="grid grid-cols-4 p-1 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]">
-                {(
-                  [
-                    ['manual', '手动录入'],
-                    ['catalog', '图鉴选款'],
-                    ['link', '链接导入'],
-                    ['ai', 'AI 识别'],
-                  ] as const
-                ).map(([mode, label]) => {
-                  const active = entryMode === mode;
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => {
-                        setError('');
-                        setEntryMode(mode);
-                      }}
-                      className={`relative py-2 px-1 rounded-full text-[11px] sm:text-sm font-semibold cursor-pointer transition-colors duration-[260ms] ease-[var(--ease-ios)] truncate ${
-                        active ? 'text-[var(--accent-hover)]' : 'text-[var(--ink-muted)]'
-                      }`}
-                    >
-                      {active && (
-                        <m.span
-                          layoutId="item-form-mode-pill"
-                          transition={IOS_SPRING_PILL}
-                          className="absolute inset-0 rounded-full bg-white shadow-xs"
-                        />
-                      )}
-                      <span className="relative z-10">{label}</span>
-                    </button>
-                  );
-                })}
+              <div className="px-5 sm:px-6 pt-3 pb-2 bg-[rgba(255,252,253,0.92)]">
+                <div className="grid grid-cols-4 p-1 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]">
+                  {(
+                    [
+                      ['manual', '手动录入'],
+                      ['catalog', '图鉴选款'],
+                      ['link', '链接导入'],
+                      ['ai', 'AI 识别'],
+                    ] as const
+                  ).map(([mode, label]) => {
+                    const active = entryMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setError('');
+                          setEntryMode(mode);
+                        }}
+                        className={`relative py-2 px-1 rounded-full text-[11px] sm:text-sm font-semibold cursor-pointer transition-colors duration-[260ms] ease-[var(--ease-ios)] truncate ${
+                          active ? 'text-[var(--accent-hover)]' : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
+                        {active && (
+                          <m.span
+                            layoutId="item-form-mode-pill"
+                            transition={IOS_SPRING_PILL}
+                            className="absolute inset-0 rounded-full bg-white shadow-xs"
+                          />
+                        )}
+                        <span className="relative z-10">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
+          </div>
 
+          <SmoothHeight
+            scrollable
+            reservedElementRef={topSectionRef}
+            scrollResetKey={isEdit ? 'edit' : entryMode}
+            innerClassName="px-5 sm:px-6 pt-3 pb-5 sm:pb-6 space-y-4"
+          >
             {error && (
               <div className="px-4 py-2.5 rounded-xl bg-[#FFF0F3] border border-[#F3B6C6] text-sm text-[#B83B5E]">
                 {error}
@@ -1648,7 +1659,7 @@ export function ItemFormModal({
             </form>
           )}
             </m.div>
-        </div>
+          </SmoothHeight>
 
       <AnimatePresence>
         {lightbox && (

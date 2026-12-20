@@ -4,10 +4,11 @@ import { m } from 'motion/react';
 import { BowMark } from '../components/BowMark';
 import { CameoBrand, CornerFlourishes, PearlDivider } from '../components/DollhouseDecor';
 import { LaceDivider } from '../components/LaceDivider';
+import { SmoothHeight } from '../components/SmoothHeight';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { PENDING_INVITE_STORAGE_KEY } from '../lib/config';
-import { IOS_SPRING_PILL } from '../lib/motion';
+import { IOS_PANEL_FADE, IOS_SPRING_PILL } from '../lib/motion';
 
 function readStoredInvite(): string {
   try {
@@ -221,6 +222,13 @@ export function AuthPage() {
             </button>
           </div>
 
+          <SmoothHeight>
+            <m.div
+              key={mode}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0, transition: IOS_PANEL_FADE }}
+              className="space-y-4"
+            >
           {mode === 'register' && promo?.active && promo.bonus_bows > 0 && (
             <div className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)] text-xs font-semibold text-[var(--accent-hover)]">
               <BowMark className="w-3.5 h-3.5 shrink-0" />
@@ -448,6 +456,8 @@ export function AuthPage() {
             </button>
           </form>
           )}
+            </m.div>
+          </SmoothHeight>
         </div>
       </div>
     </div>

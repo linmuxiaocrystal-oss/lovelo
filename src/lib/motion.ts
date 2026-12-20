@@ -22,6 +22,7 @@ export const IOS_PAGE_POP = { duration: 0.32, ease: IOS_EASE } as const;
 
 export const IOS_LIGHTBOX_TRANSITION = { duration: 0.36, ease: IOS_EASE } as const;
 export const IOS_PANEL_FADE = { duration: 0.28, ease: IOS_EASE } as const;
+export const IOS_HEIGHT_TRANSITION = { duration: 0.38, ease: IOS_EASE } as const;
 
 /** 临界阻尼弹簧（无回弹抖动，适合共享滑块） */
 export const IOS_SPRING_PILL = {
