@@ -16,6 +16,7 @@
   --status-sold: #8b7e82;
   --shadow-cream: 0 12px 32px -12px rgba(173, 102, 124, 0.25);
   --shadow-card: 0 6px 20px -8px rgba(169, 98, 120, 0.16);
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 * {
@@ -69,8 +70,8 @@ body {
   border: 1.5px solid #edd0da;
   border-radius: 24px;
   box-shadow: var(--shadow-card);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 300ms var(--ease-ios), box-shadow 300ms var(--ease-ios),
+    border-color 280ms var(--ease-ios);
 }
 
 .dollhouse-card {
@@ -80,8 +81,8 @@ body {
   border: 2px solid rgba(228, 192, 162, 0.78);
   border-radius: 26px;
   box-shadow: var(--shadow-card);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 300ms var(--ease-ios), box-shadow 300ms var(--ease-ios),
+    border-color 280ms var(--ease-ios);
 }
 
 .lace-card-interactive:hover {
@@ -91,7 +92,7 @@ body {
 }
 
 .lace-card-interactive:active {
-  transform: scale(0.975);
+  transform: scale(0.972);
   box-shadow: var(--shadow-card);
 }
 
@@ -106,7 +107,7 @@ body {
   color: #ffffff;
   border: 1px solid transparent;
   box-shadow: 0 4px 12px -4px rgba(217, 107, 138, 0.45);
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 280ms var(--ease-ios), transform 260ms var(--ease-ios);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -121,8 +122,8 @@ body {
   background-color: var(--surface-blush);
   color: var(--ink);
   border: 1.5px solid var(--border-lace);
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 280ms var(--ease-ios), border-color 280ms var(--ease-ios),
+    transform 260ms var(--ease-ios);
 }
 
 .btn-soft:hover:not(:disabled) {
@@ -135,21 +136,21 @@ body {
 }
 
 .chip-press {
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 280ms var(--ease-ios), border-color 280ms var(--ease-ios),
+    color 260ms var(--ease-ios), transform 260ms var(--ease-ios);
 }
 
 .chip-press:active {
-  transform: scale(0.95);
+  transform: scale(0.955);
 }
 
 .nav-item-press {
-  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 300ms var(--ease-ios), color 280ms var(--ease-ios),
+    transform 260ms var(--ease-ios);
 }
 
 .nav-item-press:active {
-  transform: scale(0.92);
+  transform: scale(0.93);
 }
 
 @keyframes pageEnter {
@@ -330,7 +331,7 @@ body {
 @keyframes cardStaggerIn {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.97);
+    transform: translateY(10px) scale(0.988);
   }
   to {
     opacity: 1;
@@ -339,8 +340,8 @@ body {
 }
 
 [data-motion='on'] .card-stagger {
-  animation: cardStaggerIn 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(var(--stagger-i, 0) * 45ms);
+  animation: cardStaggerIn 440ms var(--ease-ios) backwards;
+  animation-delay: calc(var(--stagger-i, 0) * 32ms);
 }
 
 /* —— 点赞爱心迸发 —— */

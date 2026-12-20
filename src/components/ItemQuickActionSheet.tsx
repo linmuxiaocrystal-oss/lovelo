@@ -1,3 +1,4 @@
+import { m } from 'motion/react';
 import {
   CheckCircle2,
   ChevronRight,
@@ -11,6 +12,8 @@ import {
 import type { WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import { STATUS_COLOR_MAP, STATUS_LABEL_MAP } from '../lib/constants';
+import { IOS_SPRING_PILL } from '../lib/motion';
+import { MotionSheetModal } from './MotionOverlay';
 
 interface ItemQuickActionSheetProps {
   item: WardrobeItem;
@@ -54,75 +57,88 @@ export function ItemQuickActionSheet({
         : '';
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${item.name} 快捷操作`}
-      onClick={onClose}
+    <MotionSheetModal
+      onClose={onClose}
+      zIndexClass="z-50"
+      backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
+      panelClassName="w-full sm:max-w-sm bg-white border-t-2 sm:border-2 border-[var(--gold)]/85 rounded-t-[28px] sm:rounded-3xl p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl"
+      ariaLabel={`${item.name} 快捷操作`}
+      disableDragDismiss={busy}
     >
-      <div
-        className="w-full sm:max-w-sm bg-white border-t-2 sm:border-2 border-[var(--gold)]/85 rounded-t-[28px] sm:rounded-3xl p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl modal-sheet-anim"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="w-9 h-1 rounded-full bg-[var(--border-lace)] mx-auto mb-3 sm:hidden" />
-
-        {/* Header Preview */}
-        <div className="flex items-center gap-3 pb-3 border-b border-dashed border-[var(--border-lace)]">
-          <div className="w-13 h-13 rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-[var(--surface-soft)] shrink-0">
-            <img src={assetUrl(cover)} alt={item.name} className="w-full h-full object-cover" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="font-bold text-[15px] text-[var(--ink)] truncate">{item.name}</h3>
-            <p className="text-xs text-[var(--ink-muted)] mt-0.5 flex items-center gap-1.5 truncate">
-              <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: STATUS_COLOR_MAP[item.status] || '#D96B8A' }}
-              />
-              <span className="truncate">
-                {[item.brand, statusLabel, priceText].filter(Boolean).join(' · ')}
-              </span>
-            </p>
-          </div>
-        </div>
-
-        {/* One-tap Balance Completion for Preorder */}
-        {item.status === 'preorder' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onCompleteBalance(item)}
-            className="w-full mt-3 py-2.5 px-4 rounded-2xl border border-[#E7C593] bg-[#FFF7EB] hover:bg-[#FFEFD7] text-[#9E6216] text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-transform active:scale-97 disabled:opacity-60"
+      {(dragControls) => (
+        <>
+          {/* Drag Handle + Header Preview */}
+          <div
+            onPointerDown={(e) => {
+              if (!busy) dragControls.start(e);
+            }}
+            className="touch-none sm:touch-auto"
           >
-            <CheckCircle2 className="w-4 h-4" />
-            已补尾款 → 转已拥有
-          </button>
-        )}
+            <div className="w-9 h-1 rounded-full bg-[var(--border-lace)] mx-auto mb-3 sm:hidden" />
 
-        {/* Quick Status Switch */}
-        <div className="mt-3">
-          <div className="text-[11px] font-semibold text-[var(--ink-muted)] mb-1.5">快速切换状态</div>
-          <div className="grid grid-cols-4 gap-1.5">
-            {QUICK_STATUSES.map((st) => {
-              const active = item.status === st.value;
-              return (
-                <button
-                  key={st.value}
-                  type="button"
-                  disabled={busy || active}
-                  onClick={() => onChangeStatus(item, st.value)}
-                  className={`chip-press py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:cursor-default ${
-                    active
-                      ? 'bg-[var(--accent)] text-white shadow-xs'
-                      : 'bg-[var(--surface-soft)] text-[var(--ink-muted)] border border-[var(--border-lace)] hover:bg-[var(--surface-blush)]'
-                  }`}
-                >
-                  {st.short}
-                </button>
-              );
-            })}
+            <div className="flex items-center gap-3 pb-3 border-b border-dashed border-[var(--border-lace)]">
+              <div className="w-13 h-13 rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-[var(--surface-soft)] shrink-0">
+                <img src={assetUrl(cover)} alt={item.name} className="w-full h-full object-cover" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-bold text-[15px] text-[var(--ink)] truncate">{item.name}</h3>
+                <p className="text-xs text-[var(--ink-muted)] mt-0.5 flex items-center gap-1.5 truncate">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: STATUS_COLOR_MAP[item.status] || '#D96B8A' }}
+                  />
+                  <span className="truncate">
+                    {[item.brand, statusLabel, priceText].filter(Boolean).join(' · ')}
+                  </span>
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
+
+          {/* One-tap Balance Completion for Preorder */}
+          {item.status === 'preorder' && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onCompleteBalance(item)}
+              className="w-full mt-3 py-2.5 px-4 rounded-2xl border border-[#E7C593] bg-[#FFF7EB] hover:bg-[#FFEFD7] text-[#9E6216] text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-transform duration-[260ms] ease-[var(--ease-ios)] active:scale-97 disabled:opacity-60"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              已补尾款 → 转已拥有
+            </button>
+          )}
+
+          {/* Quick Status Switch */}
+          <div className="mt-3">
+            <div className="text-[11px] font-semibold text-[var(--ink-muted)] mb-1.5">快速切换状态</div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {QUICK_STATUSES.map((st) => {
+                const active = item.status === st.value;
+                return (
+                  <button
+                    key={st.value}
+                    type="button"
+                    disabled={busy || active}
+                    onClick={() => onChangeStatus(item, st.value)}
+                    className={`chip-press relative py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:cursor-default ${
+                      active
+                        ? 'text-white'
+                        : 'bg-[var(--surface-soft)] text-[var(--ink-muted)] border border-[var(--border-lace)] hover:bg-[var(--surface-blush)]'
+                    }`}
+                  >
+                    {active && (
+                      <m.span
+                        layoutId="quick-status-pill"
+                        transition={IOS_SPRING_PILL}
+                        className="absolute inset-0 rounded-full bg-[var(--accent)] shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{st.short}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
         {/* Action List */}
         <div className="mt-3 rounded-2xl border border-[var(--border-lace)] overflow-hidden divide-y divide-[#F7E7EC]">
@@ -205,7 +221,8 @@ export function ItemQuickActionSheet({
         >
           取消
         </button>
-      </div>
-    </div>
+        </>
+      )}
+    </MotionSheetModal>
   );
 }

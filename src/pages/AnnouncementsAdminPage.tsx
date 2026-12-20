@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { AnimatePresence } from 'motion/react';
 import { ArrowLeft, Edit3, Megaphone, RefreshCw, Send, Trash2, X } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { LaceDivider } from '../components/LaceDivider';
 import { Layout } from '../components/Layout';
+import { MotionSheetModal } from '../components/MotionOverlay';
 import { useAuth } from '../context/AuthContext';
 import { api, type AnnouncementRecord, type AnnouncementTag } from '../lib/api';
 
@@ -317,15 +319,29 @@ export function AnnouncementsAdminPage() {
       </div>
 
       {/* Edit Modal */}
-      {editing && (
-        <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden">
-            <div className="bg-[var(--surface-soft)]">
-              <div className="px-6 py-4 flex items-center justify-between">
+      <AnimatePresence>
+        {editing && (
+          <MotionSheetModal
+            onClose={() => setEditing(null)}
+            zIndexClass="z-50"
+            backdropClassName="bg-[#3D242C]/40 md:backdrop-blur-[2px]"
+            panelClassName="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden"
+            ariaLabel="编辑公告"
+            disableBackdropClose
+          >
+            {(dragControls) => (
+              <>
+                <div
+                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  onPointerDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    dragControls.start(e);
+                  }}
+                >
+                  <div className="sm:hidden pt-2 flex justify-center">
+                    <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+                  </div>
+                  <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold">编辑公告</h2>
                 <button
                   type="button"
@@ -394,9 +410,11 @@ export function AnnouncementsAdminPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+          </MotionSheetModal>
+        )}
+      </AnimatePresence>
     </Layout>
   );
 }

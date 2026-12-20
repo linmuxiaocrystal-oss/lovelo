@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { assetUrl } from '../lib/config';
+import {
+  IOS_BACKDROP_ENTER,
+  IOS_BACKDROP_EXIT,
+  IOS_EASE,
+  IOS_LIGHTBOX_TRANSITION,
+} from '../lib/motion';
 
 interface ImageLightboxProps {
   images: string[];
@@ -8,11 +15,34 @@ interface ImageLightboxProps {
   onClose: () => void;
 }
 
+const slideVariants = {
+  enter: (dir: number) => ({
+    opacity: 0,
+    x: dir === 0 ? 0 : dir > 0 ? 44 : -44,
+    scale: dir === 0 ? 0.94 : 0.985,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    scale: 1,
+    transition: IOS_LIGHTBOX_TRANSITION,
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: dir === 0 ? 0 : dir > 0 ? -44 : 44,
+    scale: dir === 0 ? 0.95 : 0.985,
+    transition: { duration: 0.26, ease: IOS_EASE },
+  }),
+};
+
 export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightboxProps) {
   const safeMax = Math.max(0, images.length - 1);
   const [index, setIndex] = useState(() => Math.min(Math.max(0, initialIndex), safeMax));
+  const [direction, setDirection] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [swipeOffset, setSwipeOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const dragRef = useRef<{
     x: number;
     y: number;
@@ -28,6 +58,7 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
   useEffect(() => {
     setZoomed(false);
     setPan({ x: 0, y: 0 });
+    setSwipeOffset(0);
   }, [index]);
 
   useEffect(() => {
@@ -35,8 +66,10 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
       if (e.key === 'Escape') {
         onClose();
       } else if (e.key === 'ArrowLeft' && images.length > 1) {
+        setDirection(-1);
         setIndex((prev) => (prev - 1 + images.length) % images.length);
       } else if (e.key === 'ArrowRight' && images.length > 1) {
+        setDirection(1);
         setIndex((prev) => (prev + 1) % images.length);
       }
     };
@@ -50,11 +83,13 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
 
   const handlePrev = (e: React.MouseEvent) => {
     e.stopPropagation();
+    setDirection(-1);
     setIndex((prev) => (prev - 1 + images.length) % images.length);
   };
 
   const handleNext = (e: React.MouseEvent) => {
     e.stopPropagation();
+    setDirection(1);
     setIndex((prev) => (prev + 1) % images.length);
   };
 
@@ -74,6 +109,7 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
       py: pan.y,
       moved: false,
     };
+    setDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
@@ -91,6 +127,8 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
         x: Math.max(-limitX, Math.min(limitX, dragRef.current.px + dx)),
         y: Math.max(-limitY, Math.min(limitY, dragRef.current.py + dy)),
       });
+    } else if (images.length > 1) {
+      setSwipeOffset(Math.max(-96, Math.min(96, dx * 0.55)));
     }
   };
 
@@ -98,19 +136,29 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
     e.stopPropagation();
     const state = dragRef.current;
     dragRef.current = null;
+    setDragging(false);
+    setSwipeOffset(0);
     if (!state) return;
 
     const dx = e.clientX - state.x;
     if (!state.moved) {
       toggleZoom();
     } else if (!zoomed && images.length > 1 && Math.abs(dx) > 48) {
-      setIndex((prev) => (prev + (dx < 0 ? 1 : -1) + images.length) % images.length);
+      const dir = dx < 0 ? 1 : -1;
+      setDirection(dir);
+      setIndex((prev) => (prev + dir + images.length) % images.length);
     }
   };
 
+  const tx = zoomed ? pan.x : swipeOffset;
+  const ty = zoomed ? pan.y : 0;
+
   return (
-    <div
-      className="fixed inset-0 z-[80] bg-[#24161B]/90 backdrop-blur-xs flex flex-col modal-backdrop-anim"
+    <m.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: IOS_BACKDROP_ENTER }}
+      exit={{ opacity: 0, transition: IOS_BACKDROP_EXIT }}
+      className="fixed inset-0 z-[80] bg-[#24161B]/92 md:backdrop-blur-[2px] flex flex-col"
       role="dialog"
       aria-modal="true"
       aria-label="图片放大预览"
@@ -132,7 +180,7 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
           <button
             type="button"
             onClick={toggleZoom}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-semibold cursor-pointer transition-colors active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-semibold cursor-pointer transition-[background-color,transform] duration-[260ms] ease-[var(--ease-ios)] active:scale-95"
             aria-label={zoomed ? '还原比例' : '放大查看'}
           >
             {zoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
@@ -141,7 +189,7 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+            className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer transition-[background-color,transform] duration-[260ms] ease-[var(--ease-ios)] active:scale-95"
             aria-label="关闭预览"
           >
             <X className="w-5 h-5" />
@@ -150,51 +198,69 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
       </div>
 
       {/* Main image stage */}
-      <div className="relative flex-1 min-h-0 flex items-center justify-center p-4 overflow-hidden select-none">
+      <m.div
+        initial={{ opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1, transition: IOS_LIGHTBOX_TRANSITION }}
+        exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.26, ease: IOS_EASE } }}
+        className="relative flex-1 min-h-0 flex items-center justify-center p-4 overflow-hidden select-none"
+      >
         {images.length > 1 && (
           <button
             type="button"
             onClick={handlePrev}
-            className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/18 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer transition-colors active:scale-90"
+            className="fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/18 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer transition-[background-color,transform] duration-[260ms] ease-[var(--ease-ios)] active:scale-90"
             aria-label="上一张"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
         )}
 
-        <img
-          src={assetUrl(currentUrl)}
-          alt={`预览图 ${index + 1}`}
-          draggable={false}
-          onClick={(e) => e.stopPropagation()}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          style={{
-            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoomed ? 1.85 : 1})`,
-          }}
-          className={`max-h-[82dvh] max-w-[92vw] object-contain rounded-2xl shadow-2xl touch-none select-none ${
-            dragRef.current && zoomed ? '' : 'transition-transform duration-200'
-          } ${zoomed ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'}`}
-        />
+        <AnimatePresence initial={false} custom={direction} mode="popLayout">
+          <m.div
+            key={`${currentUrl}-${index}`}
+            custom={direction}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            className="flex items-center justify-center"
+          >
+            <img
+              src={assetUrl(currentUrl)}
+              alt={`预览图 ${index + 1}`}
+              draggable={false}
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              style={{
+                transform: `translate3d(${tx}px, ${ty}px, 0) scale(${zoomed ? 1.85 : 1})`,
+              }}
+              className={`max-h-[82dvh] max-w-[92vw] object-contain rounded-2xl shadow-2xl touch-none select-none ${
+                dragging ? '' : 'transition-transform duration-[340ms] ease-[cubic-bezier(0.32,0.72,0,1)]'
+              } ${zoomed ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'}`}
+            />
+          </m.div>
+        </AnimatePresence>
 
         {images.length > 1 && (
           <button
             type="button"
             onClick={handleNext}
-            className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/18 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer transition-colors active:scale-90"
+            className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/18 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer transition-[background-color,transform] duration-[260ms] ease-[var(--ease-ios)] active:scale-90"
             aria-label="下一张"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
         )}
-      </div>
+      </m.div>
 
       {images.length > 1 && (
         <div className="pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-[11px] text-white/65 pointer-events-none">
           点击放大/还原 · 左右滑动切图 · 放大后可拖动查看细节
         </div>
       )}
-    </div>
+    </m.div>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence } from 'motion/react';
 import {
   ArrowLeft,
   BookmarkPlus,
@@ -23,6 +24,7 @@ import { useFeedback } from '../components/FeedbackProvider';
 import { ImageLightbox } from '../components/ImageLightbox';
 import { ItemFormModal } from '../components/ItemFormModal';
 import { LaceDivider } from '../components/LaceDivider';
+import { MotionSheetModal } from '../components/MotionOverlay';
 import { Layout } from '../components/Layout';
 import { MobileColsToggle } from '../components/MobileColsToggle';
 import { useAuth } from '../context/AuthContext';
@@ -444,7 +446,7 @@ export function CatalogPage() {
                   className={`dollhouse-card lace-card-interactive card-stagger cursor-pointer flex flex-col ${
                     isCompact3 ? 'p-1.5 sm:p-3.5 rounded-[18px] sm:rounded-[26px]' : 'p-2.5 sm:p-3.5'
                   }`}
-                  style={{ '--stagger-i': Math.min(index, 8) } as CSSProperties}
+                  style={{ '--stagger-i': Math.min(index, 6) } as CSSProperties}
                 >
                   <CornerFlourishes compact={isCompact3} />
                   <div
@@ -520,16 +522,29 @@ export function CatalogPage() {
       </div>
 
       {/* Catalog Detail Modal */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white w-full sm:max-w-lg max-h-[90dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative modal-sheet-anim">
-            <CornerFlourishes />
-            <div className="bg-[var(--surface-soft)]">
-              <div className="px-6 py-4 flex items-center justify-between gap-2">
+      <AnimatePresence>
+        {selected && (
+          <MotionSheetModal
+            onClose={() => setSelected(null)}
+            zIndexClass="z-50"
+            backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
+            panelClassName="bg-white w-full sm:max-w-lg max-h-[90dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative"
+            ariaLabel={selected.name}
+          >
+            {(dragControls) => (
+              <>
+                <CornerFlourishes />
+                <div
+                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  onPointerDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    dragControls.start(e);
+                  }}
+                >
+                  <div className="sm:hidden pt-2 flex justify-center">
+                    <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+                  </div>
+                  <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-[var(--ink-muted)]">
                   图鉴档案 · {selected.creator_nickname} 共享
                 </span>
@@ -666,32 +681,50 @@ export function CatalogPage() {
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+          </MotionSheetModal>
+        )}
+      </AnimatePresence>
 
       {/* Prefill Wardrobe Modal */}
-      {prefillCatalog && (
-        <ItemFormModal
-          initialCatalogItem={prefillCatalog}
-          onClose={() => setPrefillCatalog(null)}
-          onSaved={() => {
-            setPrefillCatalog(null);
-            navigate('/');
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {prefillCatalog && (
+          <ItemFormModal
+            initialCatalogItem={prefillCatalog}
+            onClose={() => setPrefillCatalog(null)}
+            onSaved={() => {
+              setPrefillCatalog(null);
+              navigate('/');
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Admin Create/Edit Catalog Modal */}
-      {showAdminModal && (
-        <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white w-full sm:max-w-lg max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden">
-            <div className="bg-[var(--surface-soft)]">
-              <div className="px-6 py-4 flex items-center justify-between">
+      <AnimatePresence>
+        {showAdminModal && (
+          <MotionSheetModal
+            onClose={() => setShowAdminModal(false)}
+            zIndexClass="z-50"
+            backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
+            panelClassName="bg-white w-full sm:max-w-lg max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden"
+            ariaLabel={editingCat ? '编辑图鉴款式' : '新增公共图鉴款式'}
+            disableBackdropClose
+          >
+            {(dragControls) => (
+              <>
+                <div
+                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  onPointerDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    dragControls.start(e);
+                  }}
+                >
+                  <div className="sm:hidden pt-2 flex justify-center">
+                    <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+                  </div>
+                  <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold">
                   {editingCat ? '编辑图鉴款式' : '新增公共图鉴款式'}
                 </h2>
@@ -858,20 +891,36 @@ export function CatalogPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+          </MotionSheetModal>
+        )}
+      </AnimatePresence>
 
       {/* Admin CSV Batch Import Modal */}
-      {showCsvModal && (
-        <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden">
-            <div className="bg-[var(--surface-soft)]">
-              <div className="px-6 py-4 flex items-center justify-between">
+      <AnimatePresence>
+        {showCsvModal && (
+          <MotionSheetModal
+            onClose={() => setShowCsvModal(false)}
+            zIndexClass="z-50"
+            backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
+            panelClassName="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden"
+            ariaLabel="批量导入图鉴 CSV"
+            disableBackdropClose
+          >
+            {(dragControls) => (
+              <>
+                <div
+                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  onPointerDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    dragControls.start(e);
+                  }}
+                >
+                  <div className="sm:hidden pt-2 flex justify-center">
+                    <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+                  </div>
+                  <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold">批量导入图鉴 CSV</h2>
                 <button
                   type="button"
@@ -927,20 +976,36 @@ export function CatalogPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+          </MotionSheetModal>
+        )}
+      </AnimatePresence>
 
       {/* Lolibrary Link Batch Import Modal */}
-      {showLoliModal && (
-        <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden">
-            <div className="bg-[var(--surface-soft)]">
-              <div className="px-6 py-4 flex items-center justify-between">
+      <AnimatePresence>
+        {showLoliModal && (
+          <MotionSheetModal
+            onClose={() => setShowLoliModal(false)}
+            zIndexClass="z-50"
+            backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
+            panelClassName="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden"
+            ariaLabel="导入官网 / 图鉴链接"
+            disableBackdropClose
+          >
+            {(dragControls) => (
+              <>
+                <div
+                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  onPointerDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    dragControls.start(e);
+                  }}
+                >
+                  <div className="sm:hidden pt-2 flex justify-center">
+                    <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+                  </div>
+                  <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold">导入官网 / 图鉴链接</h2>
                 <button
                   type="button"
@@ -999,17 +1064,21 @@ export function CatalogPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+          </MotionSheetModal>
+        )}
+      </AnimatePresence>
 
-      {lightbox && (
-        <ImageLightbox
-          images={lightbox.images}
-          initialIndex={lightbox.index}
-          onClose={() => setLightbox(null)}
-        />
-      )}
+      <AnimatePresence>
+        {lightbox && (
+          <ImageLightbox
+            images={lightbox.images}
+            initialIndex={lightbox.index}
+            onClose={() => setLightbox(null)}
+          />
+        )}
+      </AnimatePresence>
     </Layout>
   );
 }

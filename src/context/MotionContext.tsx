@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { CelebrationOverlay } from '../components/MotionEffects';
 
 const REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
@@ -86,8 +87,12 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 
   return (
     <MotionContext.Provider value={value}>
-      {children}
-      {motionOn && celebration && <CelebrationOverlay key={celebration.id} seed={celebration.id} />}
+      <LazyMotion features={domMax}>
+        <MotionConfig reducedMotion="user">
+          {children}
+          {motionOn && celebration && <CelebrationOverlay key={celebration.id} seed={celebration.id} />}
+        </MotionConfig>
+      </LazyMotion>
     </MotionContext.Provider>
   );
 }

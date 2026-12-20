@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Check, Copy, Download, ExternalLink, Share, Smartphone, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { LaceDivider } from './LaceDivider';
+import { MotionDialogModal } from './MotionOverlay';
 import { assetUrl, BASE_PATH } from '../lib/config';
 import {
   APP_APK_FILENAME,
@@ -166,42 +168,39 @@ export function AppDownloadModal({
   env: ClientEnv;
   onClose: () => void;
 }) {
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[#3D242C]/40 backdrop-blur-xs flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="获取 LOVELO App"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="bg-[var(--surface-soft)]">
-          <div className="px-5 py-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-[var(--accent)]" />
-              <h2 className="font-display text-lg font-bold text-[var(--ink)]">获取 LOVELO App</h2>
+    <AnimatePresence>
+      {open && (
+        <MotionDialogModal
+          onClose={onClose}
+          zIndexClass="z-50"
+          backdropClassName="bg-[#3D242C]/40 md:backdrop-blur-[2px]"
+          panelClassName="bg-white w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden"
+          ariaLabel="获取 LOVELO App"
+        >
+          <div className="bg-[var(--surface-soft)]">
+            <div className="px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-[var(--accent)]" />
+                <h2 className="font-display text-lg font-bold text-[var(--ink)]">获取 LOVELO App</h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="关闭"
+                className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center text-[var(--ink-muted)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="关闭"
-              className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center text-[var(--ink-muted)] cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <LaceDivider />
           </div>
-          <LaceDivider />
-        </div>
 
-        <div className="p-5">
-          <AppDownloadPanel env={env} />
-        </div>
-      </div>
-    </div>
+          <div className="p-5">
+            <AppDownloadPanel env={env} />
+          </div>
+        </MotionDialogModal>
+      )}
+    </AnimatePresence>
   );
 }

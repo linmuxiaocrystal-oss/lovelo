@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { AnimatePresence, m } from 'motion/react';
 import { Heart, Lock, Plus, Search, Sparkles } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { FadeImage } from '../components/FadeImage';
@@ -26,6 +27,7 @@ import {
 } from '../lib/constants';
 import { useLongPress } from '../lib/useLongPress';
 import { useMobileCols } from '../lib/useMobileCols';
+import { IOS_SPRING_PILL } from '../lib/motion';
 
 const WARDROBE_PAGE_SIZE = 30;
 
@@ -59,7 +61,7 @@ function WardrobeCard({
       className={`dollhouse-card lace-card-interactive card-stagger cursor-pointer flex flex-col select-none relative ${
         isCompact3 ? 'p-1.5 sm:p-3.5 rounded-[18px] sm:rounded-[26px]' : 'p-2.5 sm:p-3.5'
       } ${pressing ? 'longpress-card-pressing' : ''}`}
-      style={{ WebkitTouchCallout: 'none', '--stagger-i': Math.min(index, 8) } as CSSProperties}
+      style={{ WebkitTouchCallout: 'none', '--stagger-i': Math.min(index, 6) } as CSSProperties}
     >
       <CornerFlourishes compact={isCompact3} />
       <div
@@ -361,15 +363,28 @@ export function WardrobePage() {
                   key={opt.value}
                   type="button"
                   onClick={() => setStatusFilter(opt.value)}
-                  className={`chip-press px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer ${
+                  className={`chip-press relative px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-[var(--accent)] text-white shadow-xs'
+                      ? 'text-white border border-transparent'
                       : 'bg-white text-[var(--ink-muted)] border border-[var(--border-lace)] hover:bg-[var(--surface-blush)]'
                   }`}
                 >
-                  {opt.label}
-                  <span className={`ml-1.5 tabular-nums text-xs ${active ? 'text-white/90' : 'text-[var(--ink-muted)]'}`}>
-                    {statusCounts[opt.value] || 0}
+                  {active && (
+                    <m.span
+                      layoutId="wardrobe-status-pill"
+                      transition={IOS_SPRING_PILL}
+                      className="absolute inset-0 rounded-full bg-[var(--accent)] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">
+                    {opt.label}
+                    <span
+                      className={`ml-1.5 tabular-nums text-xs ${
+                        active ? 'text-white/90' : 'text-[var(--ink-muted)]'
+                      }`}
+                    >
+                      {statusCounts[opt.value] || 0}
+                    </span>
                   </span>
                 </button>
               );
@@ -496,69 +511,77 @@ export function WardrobePage() {
         )}
       </div>
 
-      {showForm && (
-        <ItemFormModal
-          initialItem={editingItem}
-          onClose={() => {
-            setShowForm(false);
-            setEditingItem(null);
-          }}
-          onSaved={handleSaved}
-        />
-      )}
+      <AnimatePresence>
+        {showForm && (
+          <ItemFormModal
+            initialItem={editingItem}
+            onClose={() => {
+              setShowForm(false);
+              setEditingItem(null);
+            }}
+            onSaved={handleSaved}
+          />
+        )}
+      </AnimatePresence>
 
-      {selectedItem && (
-        <ItemDetailModal
-          item={selectedItem}
-          ownerNickname={user?.nickname || '我'}
-          onClose={() => setSelectedItem(null)}
-          onEdit={(item) => {
-            setSelectedItem(null);
-            setEditingItem(item);
-            setShowForm(true);
-          }}
-          onDeleted={(id) => setItems((prev) => prev.filter((x) => x.id !== id))}
-          onUpdated={(updated) => {
-            setSelectedItem(updated);
-            setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {selectedItem && (
+          <ItemDetailModal
+            item={selectedItem}
+            ownerNickname={user?.nickname || '我'}
+            onClose={() => setSelectedItem(null)}
+            onEdit={(item) => {
+              setSelectedItem(null);
+              setEditingItem(item);
+              setShowForm(true);
+            }}
+            onDeleted={(id) => setItems((prev) => prev.filter((x) => x.id !== id))}
+            onUpdated={(updated) => {
+              setSelectedItem(updated);
+              setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+            }}
+          />
+        )}
+      </AnimatePresence>
 
-      {quickItem && (
-        <ItemQuickActionSheet
-          item={quickItem}
-          busy={quickBusy}
-          onClose={() => {
-            if (!quickBusy) setQuickItem(null);
-          }}
-          onCompleteBalance={handleQuickCompleteBalance}
-          onChangeStatus={handleQuickStatus}
-          onTogglePrivate={handleQuickTogglePrivate}
-          onEdit={(item) => {
-            setQuickItem(null);
-            setEditingItem(item);
-            setShowForm(true);
-          }}
-          onPreviewImages={(item) => {
-            setQuickItem(null);
-            setLightboxImages(item.images.length > 0 ? item.images : ['/demo-assets/strawberry-jsk.svg']);
-          }}
-          onViewDetail={(item) => {
-            setQuickItem(null);
-            setSelectedItem(item);
-          }}
-          onDelete={handleQuickDelete}
-        />
-      )}
+      <AnimatePresence>
+        {quickItem && (
+          <ItemQuickActionSheet
+            item={quickItem}
+            busy={quickBusy}
+            onClose={() => {
+              if (!quickBusy) setQuickItem(null);
+            }}
+            onCompleteBalance={handleQuickCompleteBalance}
+            onChangeStatus={handleQuickStatus}
+            onTogglePrivate={handleQuickTogglePrivate}
+            onEdit={(item) => {
+              setQuickItem(null);
+              setEditingItem(item);
+              setShowForm(true);
+            }}
+            onPreviewImages={(item) => {
+              setQuickItem(null);
+              setLightboxImages(item.images.length > 0 ? item.images : ['/demo-assets/strawberry-jsk.svg']);
+            }}
+            onViewDetail={(item) => {
+              setQuickItem(null);
+              setSelectedItem(item);
+            }}
+            onDelete={handleQuickDelete}
+          />
+        )}
+      </AnimatePresence>
 
-      {lightboxImages && (
-        <ImageLightbox
-          images={lightboxImages}
-          initialIndex={0}
-          onClose={() => setLightboxImages(null)}
-        />
-      )}
+      <AnimatePresence>
+        {lightboxImages && (
+          <ImageLightbox
+            images={lightboxImages}
+            initialIndex={0}
+            onClose={() => setLightboxImages(null)}
+          />
+        )}
+      </AnimatePresence>
     </Layout>
   );
 }

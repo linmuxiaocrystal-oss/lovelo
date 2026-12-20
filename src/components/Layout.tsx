@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { m } from 'motion/react';
 import {
   ArrowUp,
   BookHeart,
@@ -14,6 +15,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { assetUrl } from '../lib/config';
+import {
+  IOS_PAGE_POP,
+  IOS_PAGE_PUSH,
+  IOS_PAGE_TAB,
+  IOS_SPRING_PILL,
+  resolveRouteTransition,
+} from '../lib/motion';
 import {
   APP_VERSION,
   detectClientEnv,
@@ -59,6 +67,19 @@ export function Layout({
 
   const showAndroidHeaderBtn = showPromo && env === 'android';
   const showTopBanner = showPromo && env !== 'android' && !bannerDismissed;
+  const routeKind = resolveRouteTransition(location.pathname);
+  const pageInitial =
+    routeKind === 'push'
+      ? { opacity: 0, x: 18 }
+      : routeKind === 'pop'
+        ? { opacity: 0, x: -14 }
+        : { opacity: 0, y: 6 };
+  const pageTransition =
+    routeKind === 'push'
+      ? IOS_PAGE_PUSH
+      : routeKind === 'pop'
+        ? IOS_PAGE_POP
+        : IOS_PAGE_TAB;
 
   const bannerCopy =
     env === 'ios'
@@ -102,14 +123,31 @@ export function Layout({
                       isActive ||
                       (item.to === '/me' &&
                         (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
-                    return `px-3.5 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
+                    return `relative px-3.5 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors duration-[260ms] ease-[var(--ease-ios)] ${
                       active
-                        ? 'bg-[var(--surface-blush)] text-[var(--accent-hover)] font-bold border border-[var(--border-lace)]'
+                        ? 'text-[var(--accent-hover)] font-bold'
                         : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[#FFF5F7]'
                     }`;
                   }}
                 >
-                  {item.label}
+                  {({ isActive }) => {
+                    const active =
+                      isActive ||
+                      (item.to === '/me' &&
+                        (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
+                    return (
+                      <>
+                        {active && (
+                          <m.span
+                            layoutId="desktop-nav-pill"
+                            transition={IOS_SPRING_PILL}
+                            className="absolute inset-0 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]"
+                          />
+                        )}
+                        <span className="relative z-10">{item.label}</span>
+                      </>
+                    );
+                  }}
                 </NavLink>
               ))}
             </nav>
@@ -193,10 +231,14 @@ export function Layout({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-12">
-        <div key={location.pathname} className="page-enter">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-12 overflow-x-clip">
+        <m.div
+          key={location.pathname}
+          initial={pageInitial}
+          animate={{ opacity: 1, x: 0, y: 0, transition: pageTransition }}
+        >
           {children}
-        </div>
+        </m.div>
       </main>
 
       {/* Back To Top Floating Button */}
@@ -205,7 +247,7 @@ export function Layout({
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         aria-label="回到顶部"
         title="回到顶部"
-        className={`fixed left-4 md:left-auto md:right-6 bottom-20 md:bottom-8 z-30 w-10 h-10 rounded-full bg-white/95 border border-[var(--gold)] text-[var(--accent-hover)] shadow-md flex items-center justify-center cursor-pointer transition-all duration-200 active:scale-92 ${
+        className={`fixed left-4 md:left-auto md:right-6 bottom-20 md:bottom-8 z-30 w-10 h-10 rounded-full bg-white/95 border border-[var(--gold)] text-[var(--accent-hover)] shadow-md flex items-center justify-center cursor-pointer transition-all duration-300 ease-[var(--ease-ios)] active:scale-92 ${
           showBackTop
             ? 'opacity-100 translate-y-0 scale-100'
             : 'opacity-0 translate-y-3 scale-90 pointer-events-none'
@@ -244,10 +286,8 @@ export function Layout({
                     isActive ||
                     (item.to === '/me' &&
                       (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
-                  return `nav-item-press flex flex-col items-center justify-center gap-0.5 py-1.5 mx-0.5 rounded-2xl text-xs font-medium ${
-                    active
-                      ? 'bg-[var(--surface-blush)] text-[var(--accent-hover)] font-semibold'
-                      : 'text-[var(--ink-muted)]'
+                  return `nav-item-press relative flex flex-col items-center justify-center gap-0.5 py-1.5 mx-0.5 rounded-2xl text-xs font-medium ${
+                    active ? 'text-[var(--accent-hover)] font-semibold' : 'text-[var(--ink-muted)]'
                   }`;
                 }}
               >
@@ -258,8 +298,19 @@ export function Layout({
                       (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
                   return (
                     <>
-                      <Icon className={`w-5 h-5 transition-transform duration-150 ${active ? '-translate-y-0.5 scale-105' : ''}`} />
-                      <span>{item.label}</span>
+                      {active && (
+                        <m.span
+                          layoutId="mobile-nav-pill"
+                          transition={IOS_SPRING_PILL}
+                          className="absolute inset-0 rounded-2xl bg-[var(--surface-blush)]"
+                        />
+                      )}
+                      <Icon
+                        className={`relative z-10 w-5 h-5 transition-transform duration-300 ease-[var(--ease-ios)] ${
+                          active ? '-translate-y-0.5 scale-105' : ''
+                        }`}
+                      />
+                      <span className="relative z-10">{item.label}</span>
                     </>
                   );
                 }}

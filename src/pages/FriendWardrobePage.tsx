@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { AnimatePresence } from 'motion/react';
 import { ArrowLeft, Heart, Lock } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { ItemDetailModal } from '../components/ItemDetailModal';
@@ -171,7 +172,7 @@ export function FriendWardrobePage() {
                           className={`dollhouse-card lace-card-interactive card-stagger cursor-pointer flex flex-col ${
                             isCompact3 ? 'p-1.5 sm:p-3.5 rounded-[18px] sm:rounded-[26px]' : 'p-2.5 sm:p-3.5'
                           }`}
-                          style={{ '--stagger-i': Math.min(index, 8) } as CSSProperties}
+                          style={{ '--stagger-i': Math.min(index, 6) } as CSSProperties}
                         >
                           <CornerFlourishes compact={isCompact3} />
                           <div
@@ -291,17 +292,19 @@ export function FriendWardrobePage() {
         )}
       </div>
 
-      {selectedItem && owner && (
-        <ItemDetailModal
-          item={selectedItem}
-          ownerNickname={owner.nickname}
-          onClose={() => setSelectedItem(null)}
-          onUpdated={(updated) => {
-            setSelectedItem(updated);
-            setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {selectedItem && owner && (
+          <ItemDetailModal
+            item={selectedItem}
+            ownerNickname={owner.nickname}
+            onClose={() => setSelectedItem(null)}
+            onUpdated={(updated) => {
+              setSelectedItem(updated);
+              setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+            }}
+          />
+        )}
+      </AnimatePresence>
     </Layout>
   );
 }

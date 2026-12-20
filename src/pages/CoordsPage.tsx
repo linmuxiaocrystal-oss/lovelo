@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Calendar, ImagePlus, Lock, Plus, Trash2, X } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { useFeedback } from '../components/FeedbackProvider';
 import { ImageLightbox } from '../components/ImageLightbox';
 import { Layout } from '../components/Layout';
+import { MotionSheetModal } from '../components/MotionOverlay';
 import { api, type CoordEntry, type WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import { compressImageFile } from '../lib/imageCompress';
@@ -152,7 +154,7 @@ export function CoordsPage() {
                 <article
                   key={coord.id}
                   className="dollhouse-card card-stagger flex flex-col"
-                  style={{ '--stagger-i': Math.min(index, 8) } as CSSProperties}
+                  style={{ '--stagger-i': Math.min(index, 6) } as CSSProperties}
                 >
                   <CornerFlourishes />
                   <div className="grid grid-cols-1 sm:grid-cols-5">
@@ -229,23 +231,34 @@ export function CoordsPage() {
       </div>
 
       {/* Create Coord Modal */}
-      {showCreate && (
-        <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/35 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border border-[var(--border-lace)] shadow-2xl flex flex-col overflow-hidden modal-sheet-anim">
-            <div className="px-6 py-4 border-b border-[var(--border-lace)] bg-[var(--surface-soft)] flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold">记录新穿搭</h2>
-              <button
-                type="button"
-                onClick={() => setShowCreate(false)}
-                className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <AnimatePresence>
+        {showCreate && (
+          <MotionSheetModal
+            onClose={() => setShowCreate(false)}
+            zIndexClass="z-50"
+            backdropClassName="bg-[#3D242C]/35 md:backdrop-blur-[2px]"
+            panelClassName="bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border border-[var(--border-lace)] shadow-2xl flex flex-col overflow-hidden"
+            ariaLabel="记录新穿搭"
+            disableBackdropClose
+          >
+            {(dragControls) => (
+              <>
+                <div
+                  className="px-6 py-4 border-b border-[var(--border-lace)] bg-[var(--surface-soft)] flex items-center justify-between touch-none sm:touch-auto shrink-0"
+                  onPointerDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    dragControls.start(e);
+                  }}
+                >
+                  <h2 className="font-display text-xl font-bold">记录新穿搭</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreate(false)}
+                    className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
 
             <form onSubmit={handleCreate} className="p-6 overflow-y-auto space-y-4">
               {error && (
@@ -393,17 +406,21 @@ export function CoordsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+          </MotionSheetModal>
+        )}
+      </AnimatePresence>
 
-      {lightbox && (
-        <ImageLightbox
-          images={lightbox.images}
-          initialIndex={lightbox.index}
-          onClose={() => setLightbox(null)}
-        />
-      )}
+      <AnimatePresence>
+        {lightbox && (
+          <ImageLightbox
+            images={lightbox.images}
+            initialIndex={lightbox.index}
+            onClose={() => setLightbox(null)}
+          />
+        )}
+      </AnimatePresence>
     </Layout>
   );
 }

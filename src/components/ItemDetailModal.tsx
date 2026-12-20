@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { AnimatePresence } from 'motion/react';
 import {
   BookmarkPlus,
   CheckCircle2,
@@ -18,6 +19,7 @@ import { useFeedback } from './FeedbackProvider';
 import { ImageLightbox } from './ImageLightbox';
 import { LaceDivider } from './LaceDivider';
 import { HeartBurst } from './MotionEffects';
+import { MotionDialogModal, MotionSheetModal } from './MotionOverlay';
 import { api, type ItemComment, type WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import { saveDataUrlImage } from '../lib/native';
@@ -205,17 +207,29 @@ export function ItemDetailModal({
   const images = item.images.length > 0 ? item.images : ['/demo-assets/strawberry-jsk.svg'];
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
-      role="dialog"
-      aria-modal="true"
-      aria-label={item.name}
+    <MotionSheetModal
+      onClose={onClose}
+      zIndexClass="z-50"
+      backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
+      panelClassName="bg-white w-full sm:max-w-4xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative"
+      ariaLabel={item.name}
+      disableBackdropClose
     >
-      <div className="bg-white w-full sm:max-w-4xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative modal-sheet-anim">
-        <CornerFlourishes />
-        {/* Modal Header */}
-        <div className="bg-[var(--surface-soft)]">
-          <div className="px-5 sm:px-7 py-4 flex items-center justify-between gap-3">
+      {(dragControls) => (
+        <>
+          <CornerFlourishes />
+          {/* Modal Header */}
+          <div
+            className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+            onPointerDown={(e) => {
+              if ((e.target as HTMLElement).closest('button')) return;
+              dragControls.start(e);
+            }}
+          >
+            <div className="sm:hidden pt-2 flex justify-center">
+              <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+            </div>
+            <div className="px-5 sm:px-7 py-3.5 sm:py-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -522,12 +536,16 @@ export function ItemDetailModal({
             </div>
           </div>
         </div>
-      </div>
-
       {/* Poster Preview Sub-Modal */}
-      {posterUrl && (
-        <div className="fixed inset-0 z-60 bg-[#3D242C]/55 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[var(--border-lace)] max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <AnimatePresence>
+        {posterUrl && (
+          <MotionDialogModal
+            onClose={() => setPosterUrl(null)}
+            zIndexClass="z-60"
+            backdropClassName="bg-[#3D242C]/55 md:backdrop-blur-[2px]"
+            panelClassName="bg-white rounded-3xl border border-[var(--border-lace)] max-w-md w-full p-5 space-y-4 shadow-2xl"
+            ariaLabel="LOVELO 分享图鉴卡"
+          >
             <div className="flex items-center justify-between">
               <h4 className="font-display text-lg font-bold">LOVELO 分享图鉴卡</h4>
               <button
@@ -576,17 +594,21 @@ export function ItemDetailModal({
                 保存图片
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </MotionDialogModal>
+        )}
+      </AnimatePresence>
 
-      {lightbox && (
-        <ImageLightbox
-          images={lightbox.images}
-          initialIndex={lightbox.index}
-          onClose={() => setLightbox(null)}
-        />
+      <AnimatePresence>
+        {lightbox && (
+          <ImageLightbox
+            images={lightbox.images}
+            initialIndex={lightbox.index}
+            onClose={() => setLightbox(null)}
+          />
+        )}
+      </AnimatePresence>
+        </>
       )}
-    </div>
+    </MotionSheetModal>
   );
 }

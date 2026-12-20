@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { AnimatePresence } from 'motion/react';
 import { Lock } from 'lucide-react';
 import { CameoBrand, CornerFlourishes } from '../components/DollhouseDecor';
 import { ItemDetailModal } from '../components/ItemDetailModal';
@@ -187,14 +188,16 @@ export function PublicSharePage() {
         )}
       </main>
 
-      {selectedItem && owner && (
-        <ItemDetailModal
-          item={selectedItem}
-          ownerNickname={owner.nickname}
-          readOnlyPublic
-          onClose={() => setSelectedItem(null)}
-        />
-      )}
+      <AnimatePresence>
+        {selectedItem && owner && (
+          <ItemDetailModal
+            item={selectedItem}
+            ownerNickname={owner.nickname}
+            readOnlyPublic
+            onClose={() => setSelectedItem(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

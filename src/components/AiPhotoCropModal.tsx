@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { LaceDivider } from './LaceDivider';
+import { MotionDialogModal } from './MotionOverlay';
 
 interface AiPhotoCropModalProps {
   file: File | null;
@@ -57,7 +59,7 @@ export function AiPhotoCropModal({
     lastCenterRef.current = null;
     lastPinchDistRef.current = null;
     return () => {
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 350);
     };
   }, [file]);
 
@@ -201,19 +203,19 @@ export function AiPhotoCropModal({
     }
   };
 
-  if (!file) return null;
-
   const busy = processing || uploading;
   const effectiveScale = baseScale * zoom;
 
   return (
-    <div
-      className="fixed inset-0 z-[70] bg-[#3D242C]/50 backdrop-blur-xs flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="框选裙子主体"
-    >
-      <div className="bg-white w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden">
+    <AnimatePresence>
+      {file && (
+        <MotionDialogModal
+          zIndexClass="z-[70]"
+          backdropClassName="bg-[#3D242C]/48 md:backdrop-blur-[2px]"
+          panelClassName="bg-white w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden"
+          ariaLabel="框选裙子主体"
+          disableBackdropClose
+        >
         <div className="bg-[var(--surface-soft)]">
           <div className="px-5 py-3.5 flex items-center justify-between">
             <div>
@@ -346,7 +348,8 @@ export function AiPhotoCropModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+        </MotionDialogModal>
+      )}
+    </AnimatePresence>
   );
 }

@@ -1,3 +1,5 @@
+import { m } from 'motion/react';
+import { IOS_SPRING_PILL } from '../lib/motion';
 import type { MobileCols } from '../lib/useMobileCols';
 
 export function MobileColsToggle({
@@ -20,11 +22,18 @@ export function MobileColsToggle({
             key={cols}
             type="button"
             onClick={() => onChange(cols)}
-            className={`px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
-              active ? 'bg-[var(--accent)] text-white shadow-xs' : 'text-[var(--ink-muted)]'
+            className={`relative px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition-colors duration-[260ms] ease-[var(--ease-ios)] ${
+              active ? 'text-white' : 'text-[var(--ink-muted)]'
             }`}
           >
-            {cols}列
+            {active && (
+              <m.span
+                layoutId="mobile-cols-pill"
+                transition={IOS_SPRING_PILL}
+                className="absolute inset-0 rounded-full bg-[var(--accent)] shadow-xs"
+              />
+            )}
+            <span className="relative z-10">{cols}列</span>
           </button>
         );
       })}

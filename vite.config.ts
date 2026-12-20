@@ -19,6 +19,13 @@ export default defineConfig({
   build: {
     outDir: 'dist/client',
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          motion: ['motion'],
+        },
+      },
+    },
   },
   server: {
     port: 5173,

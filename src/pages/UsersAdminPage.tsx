@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { AnimatePresence } from 'motion/react';
 import {
   ArrowLeft,
   Ban,
@@ -20,6 +21,7 @@ import { BowMark } from '../components/BowMark';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { LaceDivider } from '../components/LaceDivider';
 import { Layout } from '../components/Layout';
+import { MotionSheetModal } from '../components/MotionOverlay';
 import { useAuth } from '../context/AuthContext';
 import { api, type AdminUserRecord } from '../lib/api';
 import { assetUrl, publicPasswordResetLink } from '../lib/config';
@@ -406,16 +408,29 @@ export function UsersAdminPage() {
       </div>
 
       {/* User Detail Modal */}
-      {detailUser && (
-        <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden relative">
-            <CornerFlourishes />
-            <div className="bg-[var(--surface-soft)]">
-              <div className="px-6 py-4 flex items-center justify-between">
+      <AnimatePresence>
+        {detailUser && (
+          <MotionSheetModal
+            onClose={() => setDetailUser(null)}
+            zIndexClass="z-50"
+            backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
+            panelClassName="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden relative"
+            ariaLabel="用户详细信息"
+          >
+            {(dragControls) => (
+              <>
+                <CornerFlourishes />
+                <div
+                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  onPointerDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    dragControls.start(e);
+                  }}
+                >
+                  <div className="sm:hidden pt-2 flex justify-center">
+                    <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+                  </div>
+                  <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold">用户详细信息</h2>
                 <button
                   type="button"
@@ -524,20 +539,36 @@ export function UsersAdminPage() {
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+          </MotionSheetModal>
+        )}
+      </AnimatePresence>
 
       {/* Adjust Bows Modal */}
-      {bowTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden">
-            <div className="bg-[var(--surface-soft)]">
-              <div className="px-6 py-4 flex items-center justify-between">
+      <AnimatePresence>
+        {bowTarget && (
+          <MotionSheetModal
+            onClose={() => setBowTarget(null)}
+            zIndexClass="z-50"
+            backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
+            panelClassName="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden"
+            ariaLabel="调整蝴蝶结"
+            disableBackdropClose
+          >
+            {(dragControls) => (
+              <>
+                <div
+                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  onPointerDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    dragControls.start(e);
+                  }}
+                >
+                  <div className="sm:hidden pt-2 flex justify-center">
+                    <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+                  </div>
+                  <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold">调整蝴蝶结</h2>
                 <button
                   type="button"
@@ -594,20 +625,35 @@ export function UsersAdminPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+          </MotionSheetModal>
+        )}
+      </AnimatePresence>
 
       {/* One-time Reset Link Modal */}
-      {resetLinkModal && (
-        <div
-          className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden">
-            <div className="bg-[var(--surface-soft)]">
-              <div className="px-6 py-4 flex items-center justify-between">
+      <AnimatePresence>
+        {resetLinkModal && (
+          <MotionSheetModal
+            onClose={() => setResetLinkModal(null)}
+            zIndexClass="z-50"
+            backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
+            panelClassName="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden"
+            ariaLabel="一次性重置链接"
+          >
+            {(dragControls) => (
+              <>
+                <div
+                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  onPointerDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    dragControls.start(e);
+                  }}
+                >
+                  <div className="sm:hidden pt-2 flex justify-center">
+                    <div className="w-9 h-1 rounded-full bg-[var(--border-lace)]" />
+                  </div>
+                  <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold">一次性重置链接</h2>
                 <button
                   type="button"
@@ -646,9 +692,11 @@ export function UsersAdminPage() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+              </>
+            )}
+          </MotionSheetModal>
+        )}
+      </AnimatePresence>
     </Layout>
   );
 }

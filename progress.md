@@ -2,7 +2,7 @@
 
 > 更新时间：2026-12-20  
 > 当前分支：`main`（最新功能提交：`3c70ec3`）  
-> Service Worker 缓存版本：`lovelo-shell-v46`（已上线）
+> Service Worker 缓存版本：`lovelo-shell-v47`（待上线）
 
 ---
 
@@ -13,13 +13,13 @@
 - **线上地址**：`https://ovochat.xyz/lovelo/`
 - **代码仓库**：`https://github.com/linmuxiaocrystal-oss/lovelo`
 - **健康检查**：`https://ovochat.xyz/lovelo/api/health`（当前返回 `200 OK`）
-- **当前线上状态**：`lovelo-shell-v46` 已部署，PM2 `lovelo` 状态 `online`（2026-12-20 更新）
+- **当前线上状态**：`lovelo-shell-v47` 开发完成待部署（上一版 `lovelo-shell-v46` 在线）
 
 ---
 
 ## 二、技术栈与目录结构
 
-- **前端**：React + TypeScript + Vite + Tailwind CSS + Lucide Icons（PWA + Capacitor Android）
+- **前端**：React + TypeScript + Vite + Tailwind CSS + Lucide Icons + `motion`（`LazyMotion` 按需加载）（PWA + Capacitor Android）
 - **后端**：Express + TypeScript + `node:sqlite` + Zod
 - **测试**：Node.js 内置测试框架（`node --test tests/*.test.mjs`，已拆分为 `api.test.mjs`、`account-recovery.test.mjs`、`ai-unit.test.mjs` 与 `webSearch.test.mjs`）
 - **主要目录**：
@@ -42,7 +42,7 @@
 - **穿搭日记（Coord）**：勾选单品组合搭配、记录上身返图与场合，自动统计上身次数与单次穿着成本。
 - **全站图片点击放大预览（`ImageLightbox`）**：已覆盖所有上传预览（单品图集、AI 双图与结果主图、图鉴官图、穿搭返图、设置头像）及所有详情页（单品详情、穿搭卡片、公共图鉴详情多图切换）；支持点击放大/还原、放大后拖拽平移、未放大左右滑动切图及键盘快捷键。
 - **衣橱单品长按快捷菜单（`ItemQuickActionSheet` + `useLongPress`）**：移动端长按 `300ms`（滑动超过 `10px` 自动取消防误触）或电脑端右键弹出奶油樱花粉底部抽屉；支持预约款一键「已补尾款 → 转已拥有」、状态秒切、私密切换、放大看图、编辑、查看详情与删除。
-- **UI 与手感全套优化**：统一按压回弹反馈（`:active`）、弹窗/底部抽屉入场动画、统一悬浮 Toast 与圆角确认框（替代原生 `window.confirm`）、图片加载骨架屏渐显（`FadeImage`）、页面切换淡入过渡、底部选中 Tab 浅粉底托、点赞爱心弹跳、移动端筛选栏渐隐边缘提示与「回到顶部」悬浮圆钮。
+- **UI 与手感全套优化（iOS 丝滑阻尼动效体系 `v47`）**：引入 `motion`（`<LazyMotion features={domMax}>` + `<MotionConfig reducedMotion="user">`）与统一参数 `src/lib/motion.ts`（`[0.32, 0.72, 0, 1]` 曲线、舒展至 `240–420ms` 与临界阻尼弹簧）；新增 `MotionSheetModal` / `MotionDialogModal` 统一封装全站弹窗、底部抽屉、Toast 与 `ImageLightbox` 的进退场动画及移动端下滑关闭手势（移动端遮罩去掉实时 `backdrop-blur` 保满帧，桌面端保留轻磨砂）；桌面/底部 5-Tab 导航、`2列/3列`、`手动/图鉴/链接/AI`、状态筛选与长按快捷状态条接入共享 `layoutId` 滑块；区分一级 Tab 轻浮与二级页 push/pop 横向推进；`ImageLightbox` 支持方向性切图与丝滑阻尼缩放；卡片按压/悬停过渡舒展并收敛 `.card-stagger` 位移幅度。
 - **浪漫动效（无设置开关）**：衣橱 / 公共图鉴 / 穿搭 / 亲友衣橱卡片错落入场、点赞成功时爱心与星屑迸发、补尾款成功时庆祝彩带与横幅、AI 识图加载时的魔法棒与单条百分比进度条。不含飘落花瓣，系统开启「减少动态效果」时自动暂停。
 - **单品与图鉴列表分页**：`GET /api/items` 与 `GET /api/catalog` 支持可选 `page`、`pageSize` 分页返回；衣橱页首屏 30 件按需「加载更多」，公共图鉴页接入服务端分页（每次 24 款）。
 

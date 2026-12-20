@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { LaceDivider } from './LaceDivider';
+import { MotionDialogModal } from './MotionOverlay';
 
 interface AvatarCropModalProps {
   file: File | null;
@@ -52,7 +54,7 @@ export function AvatarCropModal({
     lastCenterRef.current = null;
     lastPinchDistRef.current = null;
     return () => {
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 350);
     };
   }, [file]);
 
@@ -195,19 +197,19 @@ export function AvatarCropModal({
     }
   };
 
-  if (!file) return null;
-
   const busy = processing || uploading;
   const effectiveScale = baseScale * zoom;
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[#3D242C]/45 backdrop-blur-xs flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="裁剪头像"
-    >
-      <div className="bg-white w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden">
+    <AnimatePresence>
+      {file && (
+        <MotionDialogModal
+          zIndexClass="z-50"
+          backdropClassName="bg-[#3D242C]/45 md:backdrop-blur-[2px]"
+          panelClassName="bg-white w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden"
+          ariaLabel="裁剪头像"
+          disableBackdropClose
+        >
         <div className="bg-[var(--surface-soft)]">
           <div className="px-5 py-3.5 flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">裁剪头像</h2>
@@ -343,7 +345,8 @@ export function AvatarCropModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+        </MotionDialogModal>
+      )}
+    </AnimatePresence>
   );
 }
