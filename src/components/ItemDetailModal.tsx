@@ -21,6 +21,7 @@ import { HeartBurst } from './MotionEffects';
 import { api, type ItemComment, type WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import { saveDataUrlImage } from '../lib/native';
+import { useSheetDismiss } from '../lib/useSheetDismiss';
 import {
   CATEGORY_LABEL_MAP,
   COLOR_HEX_MAP,
@@ -51,7 +52,16 @@ export function ItemDetailModal({
   const { user } = useAuth();
   const { toast, confirm } = useFeedback();
   const { motionOn, celebrate } = useMotion();
+  const { closing, requestClose, backdropStyle, sheetStyle, dragHandlers } = useSheetDismiss(onClose);
   const isOwner = Boolean(user && user.id === initialItem.user_id);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') requestClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [requestClose]);
 
   const [item, setItem] = useState<WardrobeItem>(initialItem);
   const [activePhoto, setActivePhoto] = useState(0);
@@ -206,16 +216,27 @@ export function ItemDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
+      className={`fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 ${
+        closing ? 'modal-backdrop-exit' : 'modal-backdrop-anim'
+      }`}
+      style={backdropStyle}
       role="dialog"
       aria-modal="true"
       aria-label={item.name}
+      onClick={requestClose}
     >
-      <div className="bg-white w-full sm:max-w-4xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative modal-sheet-anim">
+      <div
+        className={`bg-white w-full sm:max-w-4xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative ${
+          closing ? 'modal-sheet-exit' : 'modal-sheet-anim'
+        }`}
+        style={sheetStyle}
+        onClick={(e) => e.stopPropagation()}
+      >
         <CornerFlourishes />
         {/* Modal Header */}
-        <div className="bg-[var(--surface-soft)]">
-          <div className="px-5 sm:px-7 py-4 flex items-center justify-between gap-3">
+        <div className="bg-[var(--surface-soft)] touch-none sm:touch-auto" {...dragHandlers}>
+          <div className="w-10 h-1 rounded-full bg-[var(--border-lace)] mx-auto mt-2.5 sm:hidden cursor-grab" />
+          <div className="px-5 sm:px-7 py-3.5 sm:py-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -233,7 +254,7 @@ export function ItemDetailModal({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center text-[var(--ink-muted)] cursor-pointer shrink-0 z-20"
               aria-label="关闭详情"
             >

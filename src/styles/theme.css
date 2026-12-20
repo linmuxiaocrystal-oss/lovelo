@@ -167,6 +167,36 @@ body {
   animation: pageEnter 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes pageEnterPush {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pageEnterPop {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.page-enter-push {
+  animation: pageEnterPush 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-enter-pop {
+  animation: pageEnterPop 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @keyframes modalFadeIn {
   from {
     opacity: 0;
@@ -176,12 +206,30 @@ body {
   }
 }
 
+@keyframes modalFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes modalSheetUp {
   from {
     transform: translateY(100%);
   }
   to {
     transform: translateY(0);
+  }
+}
+
+@keyframes modalSheetDown {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
   }
 }
 
@@ -196,22 +244,65 @@ body {
   }
 }
 
+@keyframes modalPopOut {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+}
+
 .modal-backdrop-anim {
   animation: modalFadeIn 170ms ease-out;
+}
+
+.modal-backdrop-exit {
+  animation: modalFadeOut 170ms ease-out forwards;
+  pointer-events: none;
 }
 
 .modal-sheet-anim {
   animation: modalSheetUp 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.modal-sheet-exit {
+  animation: modalSheetDown 190ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
 @media (min-width: 640px) {
   .modal-sheet-anim {
     animation: modalPopIn 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .modal-sheet-exit {
+    animation: modalPopOut 170ms ease-out forwards;
   }
 }
 
 .modal-pop-anim {
   animation: modalPopIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sliding-pill-thumb {
+  transition: transform 230ms cubic-bezier(0.34, 1.28, 0.64, 1),
+    width 230ms cubic-bezier(0.34, 1.28, 0.64, 1);
+  will-change: transform;
+}
+
+@keyframes barGrowIn {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.ledger-bar-grow {
+  transform-origin: left center;
+  animation: barGrowIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes heartPop {
@@ -313,12 +404,20 @@ body {
     transform: none;
   }
   .page-enter,
+  .page-enter-push,
+  .page-enter-pop,
   .modal-backdrop-anim,
+  .modal-backdrop-exit,
   .modal-sheet-anim,
+  .modal-sheet-exit,
   .modal-pop-anim,
+  .ledger-bar-grow,
   .heart-pop,
   .img-skeleton {
     animation: none;
+  }
+  .sliding-pill-thumb {
+    transition: none;
   }
 }
 
