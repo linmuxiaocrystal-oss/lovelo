@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { m } from 'motion/react';
 import { AppDownloadPanel } from '../components/AppDownloadPanel';
 import { CameoBrand, CornerFlourishes } from '../components/DollhouseDecor';
 import { LaceDivider } from '../components/LaceDivider';
 import { useAuth } from '../context/AuthContext';
 import { assetUrl } from '../lib/config';
 import { APP_VERSION, detectClientEnv, type ClientEnv } from '../lib/native';
+import { IOS_SPRING_PILL } from '../lib/motion';
 
 const ENV_SWITCHER: Array<{ key: ClientEnv; label: string }> = [
   { key: 'android', label: '安卓' },
@@ -60,20 +62,28 @@ export function AppDownloadPage() {
 
         <div className="flex items-center justify-center gap-2 text-xs text-[var(--ink-muted)]">
           <span>其他设备：</span>
-          {ENV_SWITCHER.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setActiveEnv(item.key)}
-              className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
-                activeEnv === item.key
-                  ? 'bg-[var(--surface-blush)] text-[var(--accent-hover)] font-semibold'
-                  : 'hover:text-[var(--ink)]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          {ENV_SWITCHER.map((item) => {
+            const active = activeEnv === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setActiveEnv(item.key)}
+                className={`chip-press relative px-2.5 py-1 rounded-full cursor-pointer ${
+                  active ? 'text-[var(--accent-hover)] font-semibold' : 'hover:text-[var(--ink)]'
+                }`}
+              >
+                {active && (
+                  <m.span
+                    layoutId="download-env-pill"
+                    transition={IOS_SPRING_PILL}
+                    className="absolute inset-0 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]"
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       </main>
     </div>

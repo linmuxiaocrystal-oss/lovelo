@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { m } from 'motion/react';
 import { BowMark } from '../components/BowMark';
 import { CameoBrand, CornerFlourishes, PearlDivider } from '../components/DollhouseDecor';
 import { LaceDivider } from '../components/LaceDivider';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { PENDING_INVITE_STORAGE_KEY } from '../lib/config';
+import { IOS_SPRING_PILL } from '../lib/motion';
 
 function readStoredInvite(): string {
   try {
@@ -185,11 +187,18 @@ export function AuthPage() {
                 setMode('login');
                 setError('');
               }}
-              className={`py-2 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
-                mode === 'login' ? 'bg-white text-[var(--accent-hover)] shadow-xs' : 'text-[var(--ink-muted)]'
+              className={`chip-press relative py-2 rounded-full text-sm font-semibold cursor-pointer ${
+                mode === 'login' ? 'text-[var(--accent-hover)]' : 'text-[var(--ink-muted)]'
               }`}
             >
-              登录衣橱
+              {mode === 'login' && (
+                <m.span
+                  layoutId="auth-mode-pill"
+                  transition={IOS_SPRING_PILL}
+                  className="absolute inset-0 rounded-full bg-white shadow-xs"
+                />
+              )}
+              <span className="relative z-10">登录衣橱</span>
             </button>
             <button
               type="button"
@@ -197,13 +206,18 @@ export function AuthPage() {
                 setMode('register');
                 setError('');
               }}
-              className={`py-2 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
-                mode === 'register'
-                  ? 'bg-white text-[var(--accent-hover)] shadow-xs'
-                  : 'text-[var(--ink-muted)]'
+              className={`chip-press relative py-2 rounded-full text-sm font-semibold cursor-pointer ${
+                mode === 'register' ? 'text-[var(--accent-hover)]' : 'text-[var(--ink-muted)]'
               }`}
             >
-              注册账号
+              {mode === 'register' && (
+                <m.span
+                  layoutId="auth-mode-pill"
+                  transition={IOS_SPRING_PILL}
+                  className="absolute inset-0 rounded-full bg-white shadow-xs"
+                />
+              )}
+              <span className="relative z-10">注册账号</span>
             </button>
           </div>
 

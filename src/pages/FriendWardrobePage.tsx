@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { ArrowLeft, Heart, Lock } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { ItemDetailModal } from '../components/ItemDetailModal';
@@ -16,6 +16,7 @@ import {
   STATUS_OPTIONS,
 } from '../lib/constants';
 import { useMobileCols } from '../lib/useMobileCols';
+import { IOS_PANEL_FADE, IOS_SPRING_PILL } from '../lib/motion';
 
 export function FriendWardrobePage() {
   const { userId } = useParams();
@@ -107,46 +108,76 @@ export function FriendWardrobePage() {
                 </div>
               </div>
 
-              <div className="inline-flex p-1 rounded-full bg-white border border-[var(--border-lace)] self-start">
+              <div className="inline-flex p-1 rounded-full bg-white/90 border border-[var(--border-lace)] self-start">
                 <button
                   type="button"
                   onClick={() => setTab('items')}
-                  className={`px-4 py-1.5 rounded-full text-sm font-semibold cursor-pointer ${
-                    tab === 'items' ? 'bg-[var(--accent)] text-white' : 'text-[var(--ink-muted)]'
+                  className={`chip-press relative px-4 py-1.5 rounded-full text-sm font-semibold cursor-pointer ${
+                    tab === 'items' ? 'text-white' : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  裙子图鉴 ({items.length})
+                  {tab === 'items' && (
+                    <m.span
+                      layoutId="friend-wardrobe-tab-pill"
+                      transition={IOS_SPRING_PILL}
+                      className="absolute inset-0 rounded-full glass-accent-pill"
+                    />
+                  )}
+                  <span className="relative z-10">裙子图鉴 ({items.length})</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setTab('coords')}
-                  className={`px-4 py-1.5 rounded-full text-sm font-semibold cursor-pointer ${
-                    tab === 'coords' ? 'bg-[var(--accent)] text-white' : 'text-[var(--ink-muted)]'
+                  className={`chip-press relative px-4 py-1.5 rounded-full text-sm font-semibold cursor-pointer ${
+                    tab === 'coords' ? 'text-white' : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  穿搭日记 ({coords.length})
+                  {tab === 'coords' && (
+                    <m.span
+                      layoutId="friend-wardrobe-tab-pill"
+                      transition={IOS_SPRING_PILL}
+                      className="absolute inset-0 rounded-full glass-accent-pill"
+                    />
+                  )}
+                  <span className="relative z-10">穿搭日记 ({coords.length})</span>
                 </button>
               </div>
             </div>
 
+            <m.div
+              key={tab}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0, transition: IOS_PANEL_FADE }}
+              className="space-y-4"
+            >
             {tab === 'items' ? (
               <>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 flex-1">
-                    {STATUS_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setStatusFilter(opt.value)}
-                        className={`px-3.5 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer ${
-                          statusFilter === opt.value
-                            ? 'bg-[var(--accent)] text-white'
-                            : 'bg-white border border-[var(--border-lace)] text-[var(--ink-muted)]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                    {STATUS_OPTIONS.map((opt) => {
+                      const active = statusFilter === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setStatusFilter(opt.value)}
+                          className={`chip-press relative px-3.5 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer ${
+                            active
+                              ? 'text-white border border-transparent'
+                              : 'glass-pill text-[var(--ink-muted)] hover:bg-[var(--surface-blush)]'
+                          }`}
+                        >
+                          {active && (
+                            <m.span
+                              layoutId="friend-status-pill"
+                              transition={IOS_SPRING_PILL}
+                              className="absolute inset-0 rounded-full glass-accent-pill"
+                            />
+                          )}
+                          <span className="relative z-10">{opt.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                   <MobileColsToggle value={mobileCols} onChange={setMobileCols} />
                 </div>
@@ -176,7 +207,7 @@ export function FriendWardrobePage() {
                         >
                           <CornerFlourishes compact={isCompact3} />
                           <div
-                            className={`overflow-hidden border border-[var(--border-lace)] sm:border-2 bg-[var(--surface-soft)] ${
+                            className={`overflow-hidden border border-[var(--border-lace)] sm:border-2 bg-white/95 ${
                               isCompact3
                                 ? 'aspect-[4/5] sm:aspect-square rounded-t-[32px] sm:rounded-t-[84px] rounded-b-[11px] sm:rounded-b-[18px]'
                                 : 'aspect-square rounded-t-[60px] sm:rounded-t-[84px] rounded-b-[16px] sm:rounded-b-[18px]'
@@ -288,6 +319,7 @@ export function FriendWardrobePage() {
                 ))}
               </div>
             )}
+            </m.div>
           </>
         )}
       </div>
