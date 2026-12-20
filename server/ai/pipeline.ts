@@ -8,7 +8,11 @@ import {
   mapStyleTag,
   mirrorLolibraryImages,
 } from '../lolibrary.js';
-import { mirrorSafePublicImage, searchWebVisualOrText } from '../webSearch.js';
+import {
+  mirrorSafePublicImage,
+  searchChineseKeywordImages,
+  searchWebVisualOrText,
+} from '../webSearch.js';
 import { findMatchingCatalogItems } from './catalog.js';
 import type { AiIdentifyParsed, AiSettings, RankedCandidate, RawCandidate } from './config.js';
 import { analyzeAndSelectWithAi, isReliableAiIdentification } from './vlm.js';
@@ -27,6 +31,8 @@ export interface PipelineResult {
     images: string[];
   } | null;
   searchEngineUsed: string;
+  webCandidateCount: number;
+  topCandidateTitles: string[];
 }
 
 function tryReadLocalPreviewDataUrl(imagePath: string, uploadsDir: string): string | undefined {
@@ -101,7 +107,7 @@ export async function runAiIdentifyPipeline(
       : Promise.resolve([]),
   ]);
 
-  // Step 2: Merge top 3 local catalog matches + up to 5 web candidates (max 6 total)
+  // Step 2: Merge top 3 local catalog matches + up to 8 web candidates (max 10 total)
   const pool: RawCandidate[] = [];
   const seenKeys = new Set<string>();
 
@@ -127,8 +133,8 @@ export async function runAiIdentifyPipeline(
     });
   }
 
-  for (const wc of webCandidates.slice(0, 5)) {
-    if (pool.length >= 6) break;
+  for (const wc of webCandidates.slice(0, 8)) {
+    if (pool.length >= 10) break;
     const key = wc.url.replace(/#.*$/, '');
     if (seenKeys.has(key)) continue;
     seenKeys.add(key);
@@ -149,8 +155,8 @@ export async function runAiIdentifyPipeline(
     });
   }
 
-  // Mirror up to 4 unmirrored remote images in parallel for VLM visual comparison
-  let mirrorBudget = 4;
+  // Mirror up to 5 unmirrored remote images in parallel for VLM visual comparison
+  let mirrorBudget = 5;
   const enrichedPool = await Promise.all(
     pool.map(async (cand) => {
       let localImageUrl = cand.localImageUrl;
@@ -250,6 +256,60 @@ export async function runAiIdentifyPipeline(
     query: combinedQuery,
   });
 
+  // Fallback: if not reliably recognized and web search is enabled, try a Chinese keyword image search
+  // to surface potential similar items for the user without making a second VLM call or charging bows.
+  let usedKeywordFallback = false;
+  if (
+    !recognized &&
+    canSearchWeb &&
+    finalParsed.search_keywords.length > 0 &&
+    finalCandidates.length < 3
+  ) {
+    const kwQuery = finalParsed.search_keywords.slice(0, 2).join(' ').trim();
+    if (kwQuery) {
+      const kwItems = await searchChineseKeywordImages(
+        {
+          provider: settings.search_provider,
+          api_key: settings.search_api_key,
+          public_base_url: settings.public_base_url,
+        },
+        kwQuery,
+      );
+      if (kwItems.length > 0) {
+        usedKeywordFallback = true;
+        const existingUrls = new Set(finalCandidates.map((c) => c.url.replace(/#.*$/, '')).filter(Boolean));
+        const toAdd = kwItems
+          .filter((item) => !existingUrls.has(item.url.replace(/#.*$/, '')))
+          .slice(0, 3);
+        const mirroredKw = await Promise.all(
+          toAdd.map(async (wc) => {
+            const remote = wc.imageUrl || wc.thumbnailUrl;
+            const localImg = remote ? (await mirrorSafePublicImage(remote, uploadsDir)) || '' : '';
+            return { wc, localImg };
+          }),
+        );
+        for (const { wc, localImg } of mirroredKw) {
+          const key = wc.url.replace(/#.*$/, '');
+          finalCandidates.push({
+            id: `kw:${crypto.createHash('md5').update(key).digest('hex').slice(0, 10)}`,
+            name: wc.title,
+            brand: finalParsed.brand,
+            category: mapCategory(wc.title) || finalParsed.category,
+            color: mapColor(wc.title) || finalParsed.color,
+            style_tag: mapStyleTag('', wc.title) || finalParsed.style_tag,
+            reference_price: null,
+            sourceLabel: wc.sourceLabel || '关键词搜图',
+            url: wc.url,
+            image: localImg,
+            matchLevel: 'similar',
+            matchScore: 48,
+            catalogId: null,
+          });
+        }
+      }
+    }
+  }
+
   let resultImages: string[] = [];
   if (input.uploadedImages.length > 0) {
     resultImages = [...input.uploadedImages];
@@ -280,6 +340,7 @@ export async function runAiIdentifyPipeline(
   const usedSources: string[] = ['视觉识别'];
   if (webCandidates.some((w) => w.origin === 'web_lens')) usedSources.push('以图搜图');
   else if (webCandidates.length > 0) usedSources.push('全网搜图');
+  if (usedKeywordFallback) usedSources.push('关键词补搜');
   if (matchedCatalog.length > 0) usedSources.push('公共图鉴');
 
   return {
@@ -290,5 +351,7 @@ export async function runAiIdentifyPipeline(
     resultImages,
     officialMatch,
     searchEngineUsed: usedSources.join(' + '),
+    webCandidateCount: webCandidates.length,
+    topCandidateTitles: finalCandidates.slice(0, 5).map((c) => c.name),
   };
 }

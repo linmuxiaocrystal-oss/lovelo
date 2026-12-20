@@ -6,7 +6,9 @@ import {
   createAiRefineSession,
   getAiSettings,
   getValidRefineSession,
+  listRecentAiIdentifyLogs,
   maskApiKey,
+  recordAiIdentifyLog,
   resolvePublicBaseUrl,
   runAiIdentifyPipeline,
   saveAiSettings,
@@ -172,6 +174,7 @@ export function createAiRouter(db: Db, uploadsDir: string) {
       host: req.get('host') || '',
     });
 
+    const startedAt = Date.now();
     let outcome;
     try {
       outcome = await runAiIdentifyPipeline(db, uploadsDir, settings, {
@@ -183,13 +186,38 @@ export function createAiRouter(db: Db, uploadsDir: string) {
         previousSummary: validSession?.previous_summary || '',
       });
     } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'AI 识别失败，本次未扣除蝴蝶结';
+      recordAiIdentifyLog(db, {
+        user_id: userId,
+        model: settings.model,
+        has_image: uploadedImages.length > 0,
+        query_text: query || feedback,
+        recognized: false,
+        reason: errMsg.slice(0, 180),
+        latency_ms: Date.now() - startedAt,
+      });
       res.status(502).json({
-        error: err instanceof Error ? err.message : 'AI 识别失败，本次未扣除蝴蝶结',
+        error: errMsg,
       });
       return;
     }
 
     if (!outcome.recognized) {
+      recordAiIdentifyLog(db, {
+        user_id: userId,
+        model: settings.model,
+        has_image: uploadedImages.length > 0,
+        query_text: query || feedback,
+        recognized: false,
+        confidence: outcome.parsed.confidence,
+        result_name: outcome.parsed.name,
+        result_brand: outcome.parsed.brand,
+        search_engine: outcome.searchEngineUsed,
+        web_candidate_count: outcome.webCandidateCount,
+        top_candidates: outcome.topCandidateTitles,
+        reason: '未命中 exact 且置信度不足',
+        latency_ms: Date.now() - startedAt,
+      });
       res.status(422).json({
         recognized: false,
         code: 'AI_NOT_RECOGNIZED',
@@ -197,6 +225,7 @@ export function createAiRouter(db: Db, uploadsDir: string) {
           '搜索失败：未能确认具体款式，本次未消耗蝴蝶结。可以补充品牌、款名或上传更清晰的领标/细节图后再试。',
         bows: currentBows,
         bowsCharged: 0,
+        similarCandidates: outcome.candidates.slice(0, 4),
         ...(validSession
           ? { refineToken: validSession.token, freeRetriesLeft: Number(validSession.free_retries_left) }
           : { freeRetriesLeft: 0 }),
@@ -253,6 +282,22 @@ export function createAiRouter(db: Db, uploadsDir: string) {
       freeRetriesLeft = created.freeRetriesLeft;
     }
 
+    recordAiIdentifyLog(db, {
+      user_id: userId,
+      model: settings.model,
+      has_image: uploadedImages.length > 0,
+      query_text: query || feedback,
+      recognized: true,
+      confidence: finalParsed.confidence,
+      result_name: finalParsed.name,
+      result_brand: finalParsed.brand,
+      search_engine: outcome.searchEngineUsed,
+      web_candidate_count: outcome.webCandidateCount,
+      top_candidates: outcome.topCandidateTitles,
+      reason: '',
+      latency_ms: Date.now() - startedAt,
+    });
+
     res.json({
       recognized: true,
       result: {
@@ -275,6 +320,10 @@ export function createAiRouter(db: Db, uploadsDir: string) {
       bows: finalBows,
       bowsCharged: charge,
     });
+  });
+
+  router.get('/admin/ai-settings/logs', requireAdmin, (_req, res) => {
+    res.json({ logs: listRecentAiIdentifyLogs(db, 20) });
   });
 
   router.get('/admin/ai-settings', requireAdmin, (_req, res) => {

@@ -412,3 +412,135 @@ export function updateRefineSessionAfterUse(
     .get(token, userId) as unknown as { free_retries_left: number } | undefined;
   return Number(row?.free_retries_left ?? 0);
 }
+
+export interface AiIdentifyLogEntry {
+  id: number;
+  user_id: number;
+  user_nickname: string;
+  model: string;
+  has_image: boolean;
+  query_text: string;
+  recognized: boolean;
+  confidence: string;
+  result_name: string;
+  result_brand: string;
+  search_engine: string;
+  web_candidate_count: number;
+  top_candidates: string[];
+  reason: string;
+  latency_ms: number;
+  created_at: string;
+}
+
+export function recordAiIdentifyLog(
+  db: Db,
+  entry: {
+    user_id: number;
+    model: string;
+    has_image: boolean;
+    query_text?: string;
+    recognized: boolean;
+    confidence?: string;
+    result_name?: string;
+    result_brand?: string;
+    search_engine?: string;
+    web_candidate_count?: number;
+    top_candidates?: string[];
+    reason?: string;
+    latency_ms: number;
+  },
+): void {
+  try {
+    const nowIso = new Date().toISOString();
+    const topJson = JSON.stringify((entry.top_candidates || []).slice(0, 5).map((s) => s.slice(0, 80)));
+    db.prepare(
+      `INSERT INTO ai_identify_logs (
+        user_id, model, has_image, query_text, recognized, confidence,
+        result_name, result_brand, search_engine, web_candidate_count,
+        top_candidates_json, reason, latency_ms, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      entry.user_id,
+      entry.model.slice(0, 120),
+      entry.has_image ? 1 : 0,
+      (entry.query_text || '').slice(0, 120),
+      entry.recognized ? 1 : 0,
+      (entry.confidence || '').slice(0, 20),
+      (entry.result_name || '').slice(0, 80),
+      (entry.result_brand || '').slice(0, 60),
+      (entry.search_engine || '').slice(0, 80),
+      Math.max(0, Math.round(entry.web_candidate_count ?? 0)),
+      topJson,
+      (entry.reason || '').slice(0, 180),
+      Math.max(0, Math.round(entry.latency_ms)),
+      nowIso,
+    );
+
+    db.prepare(
+      `DELETE FROM ai_identify_logs
+       WHERE id NOT IN (SELECT id FROM ai_identify_logs ORDER BY id DESC LIMIT 50)`,
+    ).run();
+  } catch {
+    // Logging must never break AI identification responses
+  }
+}
+
+export function listRecentAiIdentifyLogs(db: Db, limit = 20): AiIdentifyLogEntry[] {
+  const safeLimit = Math.max(1, Math.min(50, Math.round(limit)));
+  const rows = db
+    .prepare(
+      `SELECT l.*, COALESCE(u.nickname, u.username, '') AS user_nickname
+       FROM ai_identify_logs l
+       LEFT JOIN users u ON u.id = l.user_id
+       ORDER BY l.id DESC
+       LIMIT ?`,
+    )
+    .all(safeLimit) as unknown as Array<{
+    id: number;
+    user_id: number;
+    user_nickname: string;
+    model: string;
+    has_image: number;
+    query_text: string;
+    recognized: number;
+    confidence: string;
+    result_name: string;
+    result_brand: string;
+    search_engine: string;
+    web_candidate_count: number;
+    top_candidates_json: string;
+    reason: string;
+    latency_ms: number;
+    created_at: string;
+  }>;
+
+  return rows.map((r) => {
+    let top_candidates: string[] = [];
+    try {
+      const parsed = JSON.parse(r.top_candidates_json);
+      if (Array.isArray(parsed)) {
+        top_candidates = parsed.filter((x): x is string => typeof x === 'string');
+      }
+    } catch {
+      top_candidates = [];
+    }
+    return {
+      id: r.id,
+      user_id: r.user_id,
+      user_nickname: r.user_nickname || `用户#${r.user_id}`,
+      model: r.model,
+      has_image: Boolean(r.has_image),
+      query_text: r.query_text,
+      recognized: Boolean(r.recognized),
+      confidence: r.confidence,
+      result_name: r.result_name,
+      result_brand: r.result_brand,
+      search_engine: r.search_engine,
+      web_candidate_count: Number(r.web_candidate_count || 0),
+      top_candidates,
+      reason: r.reason,
+      latency_ms: Number(r.latency_ms || 0),
+      created_at: r.created_at,
+    };
+  });
+}

@@ -210,6 +210,26 @@ export function createDatabase(dbPath: string): Db {
     );
 
     CREATE INDEX IF NOT EXISTS idx_ai_refine_user_exp ON ai_refine_sessions(user_id, expires_at);
+
+    CREATE TABLE IF NOT EXISTS ai_identify_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      model TEXT NOT NULL DEFAULT '',
+      has_image INTEGER NOT NULL DEFAULT 0,
+      query_text TEXT NOT NULL DEFAULT '',
+      recognized INTEGER NOT NULL DEFAULT 0,
+      confidence TEXT NOT NULL DEFAULT '',
+      result_name TEXT NOT NULL DEFAULT '',
+      result_brand TEXT NOT NULL DEFAULT '',
+      search_engine TEXT NOT NULL DEFAULT '',
+      web_candidate_count INTEGER NOT NULL DEFAULT 0,
+      top_candidates_json TEXT NOT NULL DEFAULT '[]',
+      reason TEXT NOT NULL DEFAULT '',
+      latency_ms INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ai_logs_created ON ai_identify_logs(created_at DESC);
   `);
 
   const cols = db.prepare('PRAGMA table_info(wardrobe_items)').all() as Array<{ name: string }>;

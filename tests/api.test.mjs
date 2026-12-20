@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  findMatchingCatalogItems,
   isReliableAiIdentification,
   parseAiJsonResponse,
   resolvePublicBaseUrl,
@@ -28,6 +29,7 @@ import {
   parseSearchApiLensResponse,
   parseSerpApiLensResponse,
   parseSerperLensResponse,
+  scoreWebCandidateDomain,
   validatePublicHttpsUrl,
 } from '../dist/server/webSearch.js';
 
@@ -764,6 +766,24 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
     ),
     'https://custom.example.com/lovelo',
   );
+
+  // Domain trust scoring for web search reranking
+  assert.ok(
+    scoreWebCandidateDomain('https://lolibrary.org/items/ap-strawberry-jsk') >
+      scoreWebCandidateDomain('https://example.com/blog/dress'),
+  );
+  assert.ok(
+    scoreWebCandidateDomain('https://example.com/blog/dress') >
+      scoreWebCandidateDomain('https://www.pinterest.com/pin/123456'),
+  );
+  assert.equal(scoreWebCandidateDomain('https://jp.mercari.com/item/m12345'), 30);
+
+  // Bilingual catalog alias matching
+  const aliasHits = findMatchingCatalogItems(db, {
+    query: 'AP strawberry',
+  });
+  assert.ok(aliasHits.length > 0);
+  assert.ok(aliasHits.some((h) => h.item.name.includes('草莓')));
   assert.equal(
     resolvePublicBaseUrl(
       { public_base_url: '' },
@@ -1053,6 +1073,18 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.equal(paidRetryRes.json.recognized, true);
   assert.equal(paidRetryRes.json.bowsCharged, 1);
   assert.equal(paidRetryRes.json.bows, 0);
+
+  // Non-admin cannot access AI diagnostic logs
+  const nonAdminAiLogs = await hana('/api/admin/ai-settings/logs');
+  assert.equal(nonAdminAiLogs.status, 403);
+
+  // Admin can view recent AI diagnostic logs
+  const adminAiLogs = await demo('/api/admin/ai-settings/logs');
+  assert.equal(adminAiLogs.status, 200);
+  assert.ok(Array.isArray(adminAiLogs.json.logs));
+  assert.ok(adminAiLogs.json.logs.length > 0);
+  assert.equal(adminAiLogs.json.logs[0].recognized, true);
+  assert.ok(typeof adminAiLogs.json.logs[0].latency_ms === 'number');
 
   // Admin search-provider settings save, mask, and clear
   const saveSearchRes = await demo('/api/admin/ai-settings', {

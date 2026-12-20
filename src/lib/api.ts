@@ -310,8 +310,28 @@ export interface AiIdentifyFailure {
   error: string;
   bows: number;
   bowsCharged: 0;
+  similarCandidates?: AiIdentifyCandidate[];
   refineToken?: string;
   freeRetriesLeft?: number;
+}
+
+export interface AiIdentifyLogEntry {
+  id: number;
+  user_id: number;
+  user_nickname: string;
+  model: string;
+  has_image: boolean;
+  query_text: string;
+  recognized: boolean;
+  confidence: string;
+  result_name: string;
+  result_brand: string;
+  search_engine: string;
+  web_candidate_count: number;
+  top_candidates: string[];
+  reason: string;
+  latency_ms: number;
+  created_at: string;
 }
 
 export type AiIdentifyResponse = AiIdentifySuccess | AiIdentifyFailure;
@@ -629,6 +649,8 @@ export const api = {
     }),
 
   adminGetAiSettings: () => request<{ settings: AiSettingsAdmin }>('/admin/ai-settings'),
+
+  adminGetAiLogs: () => request<{ logs: AiIdentifyLogEntry[] }>('/admin/ai-settings/logs'),
 
   adminUpdateAiSettings: (payload: {
     enabled?: boolean;

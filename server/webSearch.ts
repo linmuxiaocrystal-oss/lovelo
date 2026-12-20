@@ -427,6 +427,83 @@ async function runTextImageSearch(
   return [];
 }
 
+const HIGH_TRUST_DOMAINS = [
+  'lolibrary.org',
+  'wunderwelt.jp',
+  'closetchild.jp',
+  'tokyokawaiilife.jp',
+  'dreamvs.jp',
+  'angelicpretty.com',
+  'babyssb.co.jp',
+  'lilimpark.jp',
+  'acrotokyo.com',
+  'kry.tokyo',
+  'a-am-studio.jp',
+  'ailand-store.jp',
+  'mercari.com',
+  'fril.jp',
+  'zozo.jp',
+  'axesfemme.com',
+  'amavel.jp',
+  'metamorphose.gr.jp',
+  'innocent-w.jp',
+  'atelier-pierrot.jp',
+  'taobao.com',
+  'tmall.com',
+  'xiaohongshu.com',
+  'weibo.com',
+];
+
+const SECONDARY_TRUST_DOMAINS = [
+  'rakuten.co.jp',
+  'yahoo.co.jp',
+  'ebay.com',
+  'depop.com',
+  'lacemarket.com',
+  'egl.circlly.com',
+  '42lolita.com',
+  'devilinspired.com',
+  'glitzywonderland.com',
+  'my-lolita-dress.com',
+];
+
+const NOISY_SOCIAL_DOMAINS = [
+  'pinterest.com',
+  'pinimg.com',
+  'instagram.com',
+  'tiktok.com',
+  'facebook.com',
+  'twitter.com',
+  'x.com',
+  'tumblr.com',
+];
+
+function matchesAnyDomain(hostname: string, domains: string[]): boolean {
+  const host = hostname.toLowerCase();
+  return domains.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+export function scoreWebCandidateDomain(url: string): number {
+  let hostname = '';
+  try {
+    hostname = new URL(url).hostname.toLowerCase();
+  } catch {
+    return 0;
+  }
+  if (!hostname) return 0;
+  if (matchesAnyDomain(hostname, HIGH_TRUST_DOMAINS)) return 30;
+  if (matchesAnyDomain(hostname, SECONDARY_TRUST_DOMAINS)) return 10;
+  if (matchesAnyDomain(hostname, NOISY_SOCIAL_DOMAINS)) return -15;
+  return 0;
+}
+
+function stableSortByDomainTrust(items: WebSearchCandidate[]): WebSearchCandidate[] {
+  return items
+    .map((item, idx) => ({ item, idx, score: scoreWebCandidateDomain(item.url) }))
+    .sort((a, b) => b.score - a.score || a.idx - b.idx)
+    .map((x) => x.item);
+}
+
 export async function searchWebVisualOrText(
   settings: SearchEngineSettings,
   input: { publicImageUrl?: string; textQuery?: string },
@@ -446,7 +523,7 @@ export async function searchWebVisualOrText(
       if (seenUrls.has(key)) continue;
       seenUrls.add(key);
       combined.push(item);
-      if (combined.length >= 8) break;
+      if (combined.length >= 15) break;
     }
   };
 
@@ -466,7 +543,25 @@ export async function searchWebVisualOrText(
     }
   }
 
-  return combined.slice(0, 8);
+  return stableSortByDomainTrust(combined).slice(0, 10);
+}
+
+export async function searchChineseKeywordImages(
+  settings: SearchEngineSettings,
+  query: string,
+): Promise<WebSearchCandidate[]> {
+  if (process.env.LOVELO_DISABLE_LOLIBRARY_LOOKUP === '1') {
+    return [];
+  }
+  if (!settings.provider || !settings.api_key.trim() || !query.trim()) {
+    return [];
+  }
+  try {
+    const items = await runTextImageSearch(settings, query.trim());
+    return stableSortByDomainTrust(items).slice(0, 6);
+  } catch {
+    return [];
+  }
 }
 
 export async function testSearchEngineConnection(

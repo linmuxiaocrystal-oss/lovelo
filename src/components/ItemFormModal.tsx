@@ -14,6 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { AiPhotoCropModal } from './AiPhotoCropModal';
 import { AutocompleteInput } from './AutocompleteInput';
 import { BowMark } from './BowMark';
 import { ImageLightbox } from './ImageLightbox';
@@ -151,6 +152,8 @@ export function ItemFormModal({
   const [aiResponse, setAiResponse] = useState<AiIdentifySuccess | null>(null);
   const [aiImageSource, setAiImageSource] = useState<'user' | 'official'>('user');
   const [aiFailure, setAiFailure] = useState<string | null>(null);
+  const [aiFailureCandidates, setAiFailureCandidates] = useState<AiIdentifyCandidate[]>([]);
+  const [aiCropPending, setAiCropPending] = useState<{ slotIdx: number; file: File } | null>(null);
   const [aiRefine, setAiRefine] = useState<{ token: string; freeRetriesLeft: number } | null>(null);
 
   const aiOfficialImages = aiResponse ? getAiOfficialImages(aiResponse, aiImageUrls) : [];
@@ -265,12 +268,11 @@ export function ItemFormModal({
     }
   };
 
-  const handleUploadAiPhoto = async (slotIdx: number, fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
+  const uploadAiPhotoFile = async (slotIdx: number, rawFile: File) => {
     setUploadingAiSlot(slotIdx);
     setError('');
     try {
-      const compressed = await compressImageFile(fileList[0]);
+      const compressed = await compressImageFile(rawFile);
       const urls = await api.uploadFiles([compressed]);
       if (urls[0]) {
         setAiImageUrls((prev) => {
@@ -280,11 +282,18 @@ export function ItemFormModal({
           return Array.from(new Set(next)).slice(0, 2);
         });
       }
+      setAiCropPending(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : '上传图片失败');
     } finally {
       setUploadingAiSlot(null);
     }
+  };
+
+  const handleUploadAiPhoto = (slotIdx: number, fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setError('');
+    setAiCropPending({ slotIdx, file: fileList[0] });
   };
 
   const removeAiPhoto = (slotIdx: number) => {
@@ -299,9 +308,10 @@ export function ItemFormModal({
   };
 
   const handleAiUnrecognized = (failure: AiIdentifyFailure) => {
-    // 没认出时不保留任何猜测结果/候选，也不改动表单里已填写的内容
+    // 没认出时不覆盖表单里已填写的内容，仅可选展示未扣费的相似候选参考
     setAiResponse(null);
     setAiFailure(failure.error || '搜索失败：未能确认具体款式，本次未消耗蝴蝶结。');
+    setAiFailureCandidates(Array.isArray(failure.similarCandidates) ? failure.similarCandidates : []);
     setAiRefine(
       failure.refineToken
         ? { token: failure.refineToken, freeRetriesLeft: failure.freeRetriesLeft ?? 0 }
@@ -322,6 +332,7 @@ export function ItemFormModal({
     setIdentifyingAi(true);
     setError('');
     setAiFailure(null);
+    setAiFailureCandidates([]);
     setAiResponse(null);
     setAiRefine(null);
     try {
@@ -332,6 +343,7 @@ export function ItemFormModal({
       setAiResponse(res);
       setAiImageSource(aiImageUrls.length > 0 ? 'user' : 'official');
       setAiFailure(null);
+      setAiFailureCandidates([]);
       setAiRefine(
         res.refineToken
           ? { token: res.refineToken, freeRetriesLeft: res.freeRetriesLeft ?? 0 }
@@ -356,6 +368,7 @@ export function ItemFormModal({
     setRefiningAi(true);
     setError('');
     setAiFailure(null);
+    setAiFailureCandidates([]);
     try {
       const res = await api.identifyDressWithAi({
         query: aiQuery.trim() || undefined,
@@ -366,6 +379,7 @@ export function ItemFormModal({
       setAiResponse(res);
       setAiImageSource(aiImageUrls.length > 0 ? 'user' : 'official');
       setAiFailure(null);
+      setAiFailureCandidates([]);
       setAiRefine(
         res.refineToken
           ? { token: res.refineToken, freeRetriesLeft: res.freeRetriesLeft ?? 0 }
@@ -809,7 +823,10 @@ export function ItemFormModal({
                                 type="file"
                                 accept="image/jpeg,image/png,image/webp"
                                 disabled={uploadingAiSlot !== null || identifyingAi || refiningAi}
-                                onChange={(e) => handleUploadAiPhoto(idx, e.target.files)}
+                                onChange={(e) => {
+                                  handleUploadAiPhoto(idx, e.target.files);
+                                  e.target.value = '';
+                                }}
                                 className="hidden"
                               />
                             </label>
@@ -914,13 +931,87 @@ export function ItemFormModal({
                             {aiFailure}
                           </p>
                           <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
-                            已填写的表单内容没有改动，也没有可填入的识别结果。
+                            已填写的表单内容没有改动。
                             {(aiRefine?.freeRetriesLeft ?? 0) > 0
                               ? `免费重搜机会仍保留 ${aiRefine?.freeRetriesLeft} 次。`
                               : ''}
                           </p>
                         </div>
                       </div>
+                      {aiFailureCandidates.length > 0 && (
+                        <div className="space-y-2 pt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+                            <span className="font-semibold">可能相似款（仅供参考 · 未扣蝴蝶结）</span>
+                            {aiImageUrls.length > 0 && (
+                              <div className="inline-flex items-center p-0.5 rounded-full bg-white border border-[var(--border-lace)]">
+                                <button
+                                  type="button"
+                                  onClick={() => setAiImageSource('user')}
+                                  className={`px-2 py-0.5 rounded-full text-[11px] cursor-pointer transition-colors ${
+                                    aiImageSource === 'user'
+                                      ? 'bg-[var(--surface-blush)] text-[var(--accent-hover)] font-semibold'
+                                      : 'text-[var(--ink-muted)]'
+                                  }`}
+                                >
+                                  用我的图
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setAiImageSource('official')}
+                                  className={`px-2 py-0.5 rounded-full text-[11px] cursor-pointer transition-colors ${
+                                    aiImageSource === 'official'
+                                      ? 'bg-[var(--surface-blush)] text-[var(--accent-hover)] font-semibold'
+                                      : 'text-[var(--ink-muted)]'
+                                  }`}
+                                >
+                                  用候选图
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {aiFailureCandidates.map((cand) => (
+                              <div
+                                key={cand.id}
+                                className="flex items-center gap-2.5 p-2 rounded-2xl bg-white border border-[var(--border-lace)] hover:border-[var(--accent)] transition-colors"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => applyAiCandidate(cand)}
+                                  className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                                >
+                                  <div className="w-12 h-12 rounded-xl overflow-hidden bg-[var(--surface-soft)] border border-[var(--border-lace)] shrink-0">
+                                    <img
+                                      src={assetUrl(cand.image || '/demo-assets/strawberry-jsk.svg')}
+                                      alt={cand.name}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </div>
+                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--surface-soft)] border border-[var(--border-lace)] text-[var(--ink-muted)] inline-block max-w-full truncate">
+                                      {cand.sourceLabel}
+                                    </span>
+                                    <div className="text-xs font-bold text-[var(--ink)] truncate">
+                                      {cand.name}
+                                    </div>
+                                  </div>
+                                </button>
+                                {cand.url && (
+                                  <a
+                                    href={cand.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-7 h-7 rounded-full bg-[var(--surface-soft)] border border-[var(--border-lace)] flex items-center justify-center text-[var(--accent)] shrink-0"
+                                    aria-label="查看商品页"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                  </a>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {aiRefine && renderAiRefineForm()}
                     </div>
                   )}
@@ -1540,6 +1631,20 @@ export function ItemFormModal({
           onClose={() => setLightbox(null)}
         />
       )}
+
+      <AiPhotoCropModal
+        file={aiCropPending?.file ?? null}
+        uploading={uploadingAiSlot !== null}
+        onCancel={() => {
+          if (uploadingAiSlot === null) setAiCropPending(null);
+        }}
+        onUseOriginal={(origFile) => {
+          if (aiCropPending) return uploadAiPhotoFile(aiCropPending.slotIdx, origFile);
+        }}
+        onConfirm={(croppedFile) => {
+          if (aiCropPending) return uploadAiPhotoFile(aiCropPending.slotIdx, croppedFile);
+        }}
+      />
     </div>
   );
 }

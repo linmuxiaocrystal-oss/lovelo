@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Globe, KeyRound, Sparkles, Trash2, Wifi } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Globe, KeyRound, RefreshCw, Sparkles, Trash2, Wifi } from 'lucide-react';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { useFeedback } from '../components/FeedbackProvider';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
-import { api, type AiSettingsAdmin, type SearchEngineProvider } from '../lib/api';
+import {
+  api,
+  type AiIdentifyLogEntry,
+  type AiSettingsAdmin,
+  type SearchEngineProvider,
+} from '../lib/api';
 
 export function AiSettingsAdminPage() {
   const { user } = useAuth();
@@ -31,6 +36,8 @@ export function AiSettingsAdminPage() {
 
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [logs, setLogs] = useState<AiIdentifyLogEntry[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
 
   const applySettings = (s: AiSettingsAdmin) => {
     setEnabled(s.enabled);
@@ -44,6 +51,18 @@ export function AiSettingsAdminPage() {
     setSearchApiKeyMasked(s.search_api_key_masked);
     setPublicBaseUrl(s.public_base_url || '');
   };
+
+  const loadLogs = useCallback(async () => {
+    setLoadingLogs(true);
+    try {
+      const res = await api.adminGetAiLogs();
+      setLogs(res.logs || []);
+    } catch {
+      // keep existing logs on silent failure
+    } finally {
+      setLoadingLogs(false);
+    }
+  }, []);
 
   const loadSettings = useCallback(async () => {
     setLoading(true);
@@ -60,8 +79,9 @@ export function AiSettingsAdminPage() {
   useEffect(() => {
     if (user?.role === 'admin') {
       loadSettings();
+      loadLogs();
     }
-  }, [user?.role, loadSettings]);
+  }, [user?.role, loadSettings, loadLogs]);
 
   if (!user) return null;
   if (user.role !== 'admin') {
@@ -389,6 +409,101 @@ export function AiSettingsAdminPage() {
             </div>
           </form>
         )}
+
+        <section className="dollhouse-card p-5 sm:p-6 space-y-3.5">
+          <CornerFlourishes />
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+              最近 20 次识图诊断日志
+            </h2>
+            <button
+              type="button"
+              onClick={loadLogs}
+              disabled={loadingLogs}
+              className="btn-soft inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingLogs ? 'animate-spin' : ''}`} />
+              刷新
+            </button>
+          </div>
+
+          {loadingLogs && logs.length === 0 ? (
+            <div className="py-8 text-center text-xs text-[var(--ink-muted)]">加载日志中...</div>
+          ) : logs.length === 0 ? (
+            <div className="py-8 text-center text-xs text-[var(--ink-muted)]">暂无识图记录</div>
+          ) : (
+            <div className="space-y-2.5">
+              {logs.map((log) => {
+                const isErr = !log.recognized && log.reason && log.reason !== '未命中 exact 且置信度不足';
+                const statusLabel = log.recognized ? '成功' : isErr ? '报错' : '未识别';
+                const statusClass = log.recognized
+                  ? 'bg-[#EEF8F2] text-[#397354]'
+                  : isErr
+                    ? 'bg-[#FFF0F3] text-[#B83B5E]'
+                    : 'bg-[#FFF5EC] text-[#A85F24]';
+                const timeStr = log.created_at
+                  ? new Date(log.created_at).toLocaleString('zh-CN', { hour12: false })
+                  : '';
+
+                return (
+                  <div
+                    key={log.id}
+                    className="p-3.5 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] space-y-1.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span className={`px-2 py-0.5 rounded-full font-semibold shrink-0 ${statusClass}`}>
+                          {statusLabel}
+                        </span>
+                        <span className="font-semibold text-[var(--ink)]">{log.user_nickname}</span>
+                        <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                          {log.model || '-'}
+                        </span>
+                        {log.confidence && (
+                          <span className="text-[11px] text-[var(--ink-muted)]">
+                            · {log.confidence}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-muted)] tabular-nums shrink-0">
+                        {log.latency_ms}ms · {timeStr}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--ink)]">
+                      {log.result_name ? (
+                        <span className="font-semibold">
+                          结果：{log.result_brand ? `${log.result_brand} · ` : ''}
+                          {log.result_name}
+                        </span>
+                      ) : log.reason ? (
+                        <span className="text-[#B83B5E]">原因：{log.reason}</span>
+                      ) : null}
+                      {log.result_name && log.reason && (
+                        <span className="text-[#A85F24]">({log.reason})</span>
+                      )}
+                      <span className="text-[var(--ink-muted)]">
+                        搜图候选：{log.web_candidate_count} 条
+                        {log.search_engine ? `（${log.search_engine}）` : ''}
+                      </span>
+                      {log.query_text && (
+                        <span className="text-[var(--ink-muted)] truncate max-w-full">
+                          线索：{log.query_text}
+                        </span>
+                      )}
+                    </div>
+
+                    {log.top_candidates.length > 0 && (
+                      <div className="text-[11px] text-[var(--ink-muted)] line-clamp-2">
+                        候选：{log.top_candidates.join(' / ')}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </Layout>
   );
