@@ -261,10 +261,10 @@ export function Layout({
         <button
           type="button"
           onClick={handleAddClick}
-          className="md:hidden glass-orb-accent !fixed right-4 bottom-[5.75rem] z-30 w-13 h-13 rounded-full text-white flex items-center justify-center cursor-pointer transition-transform duration-[260ms] ease-[var(--ease-ios)] active:scale-92"
+          className="md:hidden fixed right-4 bottom-[5.75rem] z-30 btn-primary w-13 h-13 rounded-full shadow-lg ring-2 ring-[#FCE0E8] ring-offset-2 flex items-center justify-center cursor-pointer"
           aria-label="记新裙子"
         >
-          <Plus className="relative z-10 w-6 h-6" />
+          <Plus className="w-6 h-6" />
         </button>
       )}
 

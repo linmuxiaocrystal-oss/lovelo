@@ -77,19 +77,35 @@ export function ItemDetailModal({
     setItem(initialItem);
     setActivePhoto(0);
     let cancelled = false;
+    let delayTimer: number | null = null;
+    const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     api
       .getItemDetail(initialItem.id)
       .then((res) => {
         if (cancelled) return;
-        setItem(res.item);
-        setComments(res.comments);
-        setCoords(res.coords);
+        const apply = () => {
+          if (cancelled) return;
+          setItem(res.item);
+          setComments(res.comments);
+          setCoords(res.coords);
+        };
+        const elapsed =
+          (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt;
+        const waitMs = Math.max(0, 380 - elapsed);
+        if (waitMs > 0) {
+          delayTimer = window.setTimeout(apply, waitMs);
+        } else {
+          apply();
+        }
       })
       .catch(() => {
         // Fallback silently with initialItem
       });
     return () => {
       cancelled = true;
+      if (delayTimer !== null) {
+        window.clearTimeout(delayTimer);
+      }
     };
   }, [initialItem]);
 
@@ -270,6 +286,7 @@ export function ItemDetailModal({
               <img
                 src={assetUrl(images[activePhoto] || images[0])}
                 alt={item.name}
+                decoding="async"
                 className="w-full h-full object-cover"
               />
             </button>
@@ -285,7 +302,7 @@ export function ItemDetailModal({
                       activePhoto === idx ? 'border-[var(--accent)]' : 'border-transparent opacity-75 hover:opacity-100'
                     }`}
                   >
-                    <img src={assetUrl(url)} alt="" className="w-full h-full object-cover" />
+                    <img src={assetUrl(url)} alt="" decoding="async" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>

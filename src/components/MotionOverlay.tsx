@@ -84,7 +84,7 @@ export function MotionSheetModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: IOS_BACKDROP_ENTER }}
       exit={{ opacity: 0, transition: IOS_BACKDROP_EXIT }}
-      className={`fixed inset-0 ${zIndexClass} ${backdropClassName} flex items-end sm:items-center justify-center p-0 sm:p-4`}
+      className={`fixed inset-0 ${zIndexClass} ${backdropClassName} flex items-end sm:items-center justify-center p-0 sm:p-4 will-change-[opacity]`}
       role={role}
       aria-modal="true"
       aria-label={ariaLabel}
@@ -102,7 +102,7 @@ export function MotionSheetModal({
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0.05, bottom: 0.35 }}
         onDragEnd={handleDragEnd}
-        className={panelClassName}
+        className={`${panelClassName} will-change-transform [contain:layout_style]`}
         onClick={(e) => e.stopPropagation()}
       >
         {showDragHandle && (
@@ -152,7 +152,7 @@ export function MotionDialogModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: IOS_BACKDROP_ENTER }}
       exit={{ opacity: 0, transition: IOS_BACKDROP_EXIT }}
-      className={`fixed inset-0 ${zIndexClass} ${backdropClassName} flex items-center justify-center p-4`}
+      className={`fixed inset-0 ${zIndexClass} ${backdropClassName} flex items-center justify-center p-4 will-change-[opacity]`}
       role={role}
       aria-modal="true"
       aria-label={ariaLabel}
@@ -164,7 +164,7 @@ export function MotionDialogModal({
         initial={{ opacity: 0, scale: 0.95, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0, transition: IOS_MODAL_ENTER }}
         exit={{ opacity: 0, scale: 0.96, y: 8, transition: IOS_MODAL_EXIT }}
-        className={panelClassName}
+        className={`${panelClassName} will-change-transform [contain:layout_style]`}
         onClick={(e) => e.stopPropagation()}
       >
         {children}

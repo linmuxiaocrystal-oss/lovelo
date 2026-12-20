@@ -2,7 +2,7 @@
 
 > 更新时间：2026-12-20  
 > 当前分支：`main`（最新功能提交：`3c70ec3`）  
-> Service Worker 缓存版本：`lovelo-shell-v49`（待上线）
+> Service Worker 缓存版本：`lovelo-shell-v50`（待上线）
 
 ---
 
@@ -13,7 +13,7 @@
 - **线上地址**：`https://ovochat.xyz/lovelo/`
 - **代码仓库**：`https://github.com/linmuxiaocrystal-oss/lovelo`
 - **健康检查**：`https://ovochat.xyz/lovelo/api/health`（当前返回 `200 OK`）
-- **当前线上状态**：`lovelo-shell-v49` 开发完成待部署（上一版 `lovelo-shell-v48` 在线）
+- **当前线上状态**：`lovelo-shell-v50` 开发完成待部署（上一版 `lovelo-shell-v49` 在线）
 
 ---
 
@@ -44,7 +44,7 @@
 - **衣橱单品长按快捷菜单（`ItemQuickActionSheet` + `useLongPress`）**：移动端长按 `300ms`（滑动超过 `10px` 自动取消防误触）或电脑端右键弹出奶油樱花粉底部抽屉；支持预约款一键「已补尾款 → 转已拥有」、状态秒切、私密切换、放大看图、编辑、查看详情与删除。
 - **UI 与手感全套优化（iOS 丝滑阻尼动效 `v47` + 方案 A 樱花水釉液态玻璃 `v48`）**：
   - 动效（`v47`）：引入 `motion`（`<LazyMotion features={domMax}>` + `<MotionConfig reducedMotion="user">`）与统一参数 `src/lib/motion.ts`（`[0.32, 0.72, 0, 1]` 曲线、`240–420ms` 舒展节奏与临界阻尼弹簧）；全站弹窗/抽屉/Toast/`ImageLightbox` 补齐 `AnimatePresence` 真实退场与移动端下滑关闭手势；区分一级 Tab 轻浮与二级页 push/pop 横向推进；`ImageLightbox` 支持方向性切图与阻尼缩放；卡片按压过渡舒展并收敛 `.card-stagger` 位移。
-  - 质感（`v48` / `v49`）：在不改变既有奶油波点底纹、珍珠蕾丝、香槟金四角与 `LOVELO` 字标的前提下，落地「方案 A · 樱花水釉液态玻璃」全域糖霜琉璃 Token 体系（`--glass-*`）；顶部栏与 `LaceDivider` 半透明融合；移动端底部 5-Tab 升级为 **iOS 悬浮液态胶囊 Dock**（液态水滴选中滑块），「回到顶部」与「+」升级为液态折射圆球；全站卡片、筛选胶囊、分段切换、弹窗/抽屉外壳与 Toast 统一玻璃化；`v49` 将全站胶囊与按钮配色调回原版纯净樱花粉 `#d96b8a`、蕾丝粉边 `#f2d7df` 与奶油白/浅粉底，避免渐变与金边显得厚重；移动端长列表免卡级重模糊并保留 `@supports` 降级，确保 120Hz 满帧与裙图色彩纯净。
+  - 质感（`v48`–`v50`）：在不改变既有奶油波点底纹、珍珠蕾丝、香槟金四角与 `LOVELO` 字标的前提下，落地「方案 A · 樱花水釉液态玻璃」全域糖霜琉璃 Token 体系（`--glass-*`）；顶部栏与 `LaceDivider` 半透明融合；移动端底部 5-Tab 升级为 **iOS 悬浮液态胶囊 Dock**（液态水滴选中滑块），「回到顶部」保留柔和玻璃圆球；`v49` 将全站胶囊与按钮配色调回原版纯净樱花粉 `#d96b8a` 与蕾丝粉边 `#f2d7df`；`v50` 还原右下角「+」按钮为原版纯色均匀樱花粉，并移除移动端抽屉/弹窗本体的全屏实时 `backdrop-filter`（仅桌面端保留）叠加 GPU 合成提示、`decoding="async"` 与详情回填错峰，彻底消除移动端弹窗滑入的 60Hz 掉帧感。
 - **浪漫动效（无设置开关）**：衣橱 / 公共图鉴 / 穿搭 / 亲友衣橱卡片错落入场、点赞成功时爱心与星屑迸发、补尾款成功时庆祝彩带与横幅、AI 识图加载时的魔法棒与单条百分比进度条。不含飘落花瓣，系统开启「减少动态效果」时自动暂停。
 - **单品与图鉴列表分页**：`GET /api/items` 与 `GET /api/catalog` 支持可选 `page`、`pageSize` 分页返回；衣橱页首屏 30 件按需「加载更多」，公共图鉴页接入服务端分页（每次 24 款）。
 
