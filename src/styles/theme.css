@@ -69,8 +69,16 @@ body {
   font-family: 'Cormorant Garamond', 'Noto Serif SC', 'Songti SC', Georgia, serif;
 }
 
+@font-face {
+  font-family: 'LoveloBrand';
+  src: url('../assets/fonts/cormorant-garamond-700-lovelo.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
 .font-brand {
-  font-family: 'Cormorant Garamond', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  font-family: 'LoveloBrand', 'Cormorant Garamond', 'Noto Serif SC', 'Songti SC', Georgia, serif;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
