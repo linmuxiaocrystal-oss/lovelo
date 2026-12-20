@@ -169,7 +169,7 @@ export function SettingsPage() {
         </Link>
 
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight">
-          设置
+          个人资料
         </h1>
 
         {notice && (

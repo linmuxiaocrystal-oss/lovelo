@@ -11,10 +11,10 @@ import {
   Mail,
   Megaphone,
   MessageCircleHeart,
-  Settings,
   Share2,
   Smartphone,
   Sparkles,
+  UserRoundPen,
   Users,
 } from 'lucide-react';
 import { BowMark } from '../components/BowMark';
@@ -64,22 +64,33 @@ export function ProfilePage() {
         <section className="dollhouse-card p-5 sm:p-6 bg-[var(--surface-blush)] space-y-4">
           <CornerFlourishes />
           <div className="flex items-center gap-4">
-            {user.avatar_url ? (
-              <img
-                src={assetUrl(user.avatar_url)}
-                alt={user.nickname}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-[var(--gold)] bg-white shrink-0"
-              />
-            ) : (
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white border-2 border-[var(--gold)] text-[var(--accent-hover)] font-display text-3xl font-bold flex items-center justify-center shrink-0">
-                {user.nickname.slice(0, 1)}
-              </div>
-            )}
+            <Link
+              to="/me/settings"
+              aria-label="编辑个人资料"
+              className="shrink-0 rounded-2xl transition-transform duration-[260ms] ease-[var(--ease-ios)] active:scale-95"
+            >
+              {user.avatar_url ? (
+                <img
+                  src={assetUrl(user.avatar_url)}
+                  alt={user.nickname}
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-[var(--gold)] bg-white"
+                />
+              ) : (
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white border-2 border-[var(--gold)] text-[var(--accent-hover)] font-display text-3xl font-bold flex items-center justify-center">
+                  {user.nickname.slice(0, 1)}
+                </div>
+              )}
+            </Link>
 
             <div className="min-w-0 flex-1">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink)] truncate">
-                {user.nickname}
-              </h1>
+              <Link
+                to="/me/settings"
+                className="inline-block max-w-full hover:text-[var(--accent-hover)] transition-colors duration-[260ms] ease-[var(--ease-ios)]"
+              >
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink)] hover:text-[var(--accent-hover)] truncate transition-colors duration-[260ms] ease-[var(--ease-ios)]">
+                  {user.nickname}
+                </h1>
+              </Link>
               {user.bio && (
                 <p className="text-xs sm:text-sm text-[var(--ink-muted)] mt-0.5 line-clamp-2">
                   {user.bio}
@@ -139,9 +150,9 @@ export function ProfilePage() {
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span className="w-9 h-9 rounded-2xl bg-[var(--surface-blush)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                <Settings className="w-[18px] h-[18px]" />
+                <UserRoundPen className="w-[18px] h-[18px]" />
               </span>
-              <span className="font-semibold text-sm sm:text-base">设置</span>
+              <span className="font-semibold text-sm sm:text-base">个人资料</span>
             </div>
             <ChevronRight className="w-5 h-5 text-[var(--ink-muted)] shrink-0" />
           </Link>
