@@ -28,6 +28,7 @@ import {
 import { useLongPress } from '../lib/useLongPress';
 import { useMobileCols } from '../lib/useMobileCols';
 import { IOS_SPRING_PILL } from '../lib/motion';
+import { syncBalanceDueNotifications } from '../lib/nativeNotifications';
 
 const WARDROBE_PAGE_SIZE = 30;
 
@@ -187,6 +188,7 @@ export function WardrobePage() {
     try {
       const res = await api.listItems();
       setItems(res.items);
+      void syncBalanceDueNotifications(res.items);
     } finally {
       setLoading(false);
     }
@@ -246,12 +248,9 @@ export function WardrobePage() {
   const handleSaved = (saved: WardrobeItem) => {
     setItems((prev) => {
       const idx = prev.findIndex((i) => i.id === saved.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = saved;
-        return next;
-      }
-      return [saved, ...prev];
+      const next = idx >= 0 ? prev.map((x, i) => (i === idx ? saved : x)) : [saved, ...prev];
+      void syncBalanceDueNotifications(next);
+      return next;
     });
     if (selectedItem?.id === saved.id) setSelectedItem(saved);
     setShowForm(false);
@@ -259,7 +258,11 @@ export function WardrobePage() {
   };
 
   const replaceLocalItem = (updated: WardrobeItem) => {
-    setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+    setItems((prev) => {
+      const next = prev.map((x) => (x.id === updated.id ? updated : x));
+      void syncBalanceDueNotifications(next);
+      return next;
+    });
     if (selectedItem?.id === updated.id) setSelectedItem(updated);
   };
 
@@ -319,7 +322,11 @@ export function WardrobePage() {
     if (!ok) return;
     try {
       await api.deleteItem(item.id);
-      setItems((prev) => prev.filter((x) => x.id !== item.id));
+      setItems((prev) => {
+        const next = prev.filter((x) => x.id !== item.id);
+        void syncBalanceDueNotifications(next);
+        return next;
+      });
       if (selectedItem?.id === item.id) setSelectedItem(null);
       toast('已移除单品', 'default');
     } catch (err) {

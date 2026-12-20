@@ -3,12 +3,10 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   appId: 'xyz.ovochat.lovelo',
   appName: 'LOVELO',
-  webDir: 'dist/client',
+  webDir: 'dist/android-web',
   server: {
-    url: 'https://ovochat.xyz/lovelo/',
     androidScheme: 'https',
     allowNavigation: ['ovochat.xyz'],
-    errorPath: 'offline.html',
   },
   plugins: {
     StatusBar: {
@@ -17,9 +15,12 @@ const config: CapacitorConfig = {
       overlaysWebView: false,
     },
     SplashScreen: {
-      launchShowDuration: 700,
+      launchShowDuration: 350,
       backgroundColor: '#FFF9F7',
       showSpinner: false,
+    },
+    LocalNotifications: {
+      iconColor: '#D96B8A',
     },
   },
 };

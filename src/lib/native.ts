@@ -6,10 +6,10 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 
 export type ClientEnv = 'android' | 'ios' | 'wechat' | 'desktop';
 
-export const APP_VERSION = 'v1.0.0';
-export const APP_APK_FILENAME = 'LOVELO-v1.0.0.apk';
+export const APP_VERSION = 'v1.1.0';
+export const APP_APK_FILENAME = 'LOVELO-v1.1.0.apk';
 export const GITHUB_APK_URL =
-  'https://github.com/linmuxiaocrystal-oss/lovelo/releases/download/v1.0.0/LOVELO-v1.0.0.apk';
+  'https://github.com/linmuxiaocrystal-oss/lovelo/releases/download/v1.1.0/LOVELO-v1.1.0.apk';
 export const GITHUB_RELEASE_URL =
   'https://github.com/linmuxiaocrystal-oss/lovelo/releases/latest';
 

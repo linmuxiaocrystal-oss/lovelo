@@ -139,7 +139,7 @@ export function AppDownloadPanel({ env }: { env: ClientEnv }) {
         className="btn-primary w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold"
       >
         <Download className="w-4 h-4" />
-        下载安卓安装包 (APK · 2.8 MB)
+        下载安卓安装包 (APK · 3.0 MB)
       </a>
 
       <p className="text-xs text-center text-[var(--ink-muted)]">

@@ -157,9 +157,30 @@ export function clearSessionCookie(res: Response, basePath: string): void {
   });
 }
 
+const ALLOWED_NATIVE_ORIGINS = new Set([
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+]);
+
+export function extractSessionToken(req: Request): string | undefined {
+  const cookieToken = typeof req.cookies?.[COOKIE_NAME] === 'string' ? req.cookies[COOKIE_NAME] : undefined;
+  if (cookieToken) return cookieToken;
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const match = /^Bearer\s+(\S+)$/i.exec(authHeader.trim());
+  return match ? match[1] : undefined;
+}
+
+export function isNativeTokenClient(req: Request): boolean {
+  const clientHeader = typeof req.headers['x-lovelo-client'] === 'string' ? req.headers['x-lovelo-client'].trim().toLowerCase() : '';
+  if (clientHeader === 'native') return true;
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim().toLowerCase() : '';
+  return ALLOWED_NATIVE_ORIGINS.has(origin);
+}
+
 export function makeAuthMiddleware(db: Db) {
   const optionalAuth = (req: AuthedRequest, _res: Response, next: NextFunction) => {
-    const token = typeof req.cookies?.[COOKIE_NAME] === 'string' ? req.cookies[COOKIE_NAME] : undefined;
+    const token = extractSessionToken(req);
     if (token) {
       const user = getSessionUser(db, token);
       if (user) {

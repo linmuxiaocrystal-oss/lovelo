@@ -22,6 +22,7 @@ import { HeartBurst } from './MotionEffects';
 import { MotionDialogModal, MotionSheetModal } from './MotionOverlay';
 import { api, type ItemComment, type WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
+import { hapticLight } from '../lib/haptics';
 import { saveDataUrlImage } from '../lib/native';
 import {
   CATEGORY_LABEL_MAP,
@@ -119,10 +120,13 @@ export function ItemDetailModal({
       const updated = { ...item, liked_by_me: res.liked, like_count: res.like_count };
       setItem(updated);
       onUpdated?.(updated);
-      if (res.liked && motionOn) {
-        setLikePop(false);
-        window.requestAnimationFrame(() => setLikePop(true));
-        setBurstKey((prev) => prev + 1);
+      if (res.liked) {
+        hapticLight();
+        if (motionOn) {
+          setLikePop(false);
+          window.requestAnimationFrame(() => setLikePop(true));
+          setBurstKey((prev) => prev + 1);
+        }
       }
     } catch (err) {
       setNotice(err instanceof Error ? err.message : '操作失败');

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { hapticMedium } from './haptics';
 
 interface UseLongPressOptions {
   onLongPress: () => void;
@@ -40,13 +41,7 @@ export function useLongPress({
         startRef.current = null;
         triggeredRef.current = true;
         setPressing(false);
-        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          try {
-            navigator.vibrate(15);
-          } catch {
-            // ignore
-          }
-        }
+        hapticMedium();
         callbackRef.current();
       }, delayMs);
     },

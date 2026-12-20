@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, ImagePlus, Mail, Trash2 } from 'lucide-react';
+import { ArrowLeft, BellRing, CheckCircle2, ImagePlus, Mail, Trash2 } from 'lucide-react';
 import { AvatarCropModal } from '../components/AvatarCropModal';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { useFeedback } from '../components/FeedbackProvider';
@@ -9,6 +9,15 @@ import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { assetUrl } from '../lib/config';
+import { isNativeApp } from '../lib/native';
+import {
+  getBalanceNotifyStatus,
+  requestBalanceNotifyPermission,
+  sendTestBalanceNotification,
+  setBalanceNotifyEnabled,
+  syncBalanceDueNotifications,
+  type BalanceNotifyStatus,
+} from '../lib/nativeNotifications';
 
 export function SettingsPage() {
   const { user, setUser } = useAuth();
@@ -33,6 +42,62 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [notifyStatus, setNotifyStatus] = useState<BalanceNotifyStatus | null>(null);
+  const [notifyBusy, setNotifyBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    getBalanceNotifyStatus()
+      .then(setNotifyStatus)
+      .catch(() => {});
+  }, []);
+
+  const refreshNotifyStatus = async () => {
+    const next = await getBalanceNotifyStatus();
+    setNotifyStatus(next);
+  };
+
+  const handleToggleBalanceNotify = async () => {
+    if (!notifyStatus || notifyBusy) return;
+    setNotifyBusy(true);
+    try {
+      const nextEnabled = !notifyStatus.enabled;
+      setBalanceNotifyEnabled(nextEnabled);
+      if (nextEnabled) {
+        const granted = await requestBalanceNotifyPermission();
+        if (!granted) {
+          setBalanceNotifyEnabled(false);
+          toast('请在系统设置中允许 LOVELO 发送通知', 'error');
+          await refreshNotifyStatus();
+          return;
+        }
+      }
+      const res = await api.listItems();
+      const scheduled = await syncBalanceDueNotifications(res.items);
+      await refreshNotifyStatus();
+      toast(nextEnabled ? `已开启尾款提醒（已排程 ${scheduled} 条）` : '已关闭尾款到期提醒');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '操作失败', 'error');
+    } finally {
+      setNotifyBusy(false);
+    }
+  };
+
+  const handleTestBalanceNotify = async () => {
+    if (notifyBusy) return;
+    setNotifyBusy(true);
+    try {
+      const ok = await sendTestBalanceNotification();
+      await refreshNotifyStatus();
+      if (ok) {
+        toast('已安排测试通知，3 秒后弹出');
+      } else {
+        toast('无法发送通知，请在系统设置开启权限', 'error');
+      }
+    } finally {
+      setNotifyBusy(false);
+    }
+  };
   const [previewAvatar, setPreviewAvatar] = useState(false);
 
   useEffect(() => {
@@ -358,6 +423,53 @@ export function SettingsPage() {
             </button>
           </div>
         </form>
+
+        {isNativeApp() && notifyStatus && (
+          <section className="lace-card p-5 sm:p-6 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <BellRing className="w-5 h-5 text-[var(--accent)] shrink-0" />
+                <h2 className="font-display text-lg font-bold">尾款到期系统通知</h2>
+              </div>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                  notifyStatus.enabled && notifyStatus.permission === 'granted'
+                    ? 'bg-[#EEF8F2] text-[#2F7D57]'
+                    : 'bg-[var(--surface-blush)] text-[var(--ink-muted)]'
+                }`}
+              >
+                {notifyStatus.permission === 'denied'
+                  ? '权限已关闭'
+                  : notifyStatus.enabled && notifyStatus.permission === 'granted'
+                    ? `已排程 ${notifyStatus.scheduledCount} 条`
+                    : notifyStatus.enabled
+                      ? '待授权'
+                      : '已停用'}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+              预约裙子将在截止前 3 天、前 1 天及当天早上 09:30 通过安卓系统本地通知提醒你，点击直达账本。
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={notifyBusy}
+                onClick={handleToggleBalanceNotify}
+                className={`${notifyStatus.enabled ? 'btn-soft' : 'btn-primary'} px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50`}
+              >
+                {notifyStatus.enabled ? '关闭提醒' : '开启尾款提醒'}
+              </button>
+              <button
+                type="button"
+                disabled={notifyBusy}
+                onClick={handleTestBalanceNotify}
+                className="btn-soft px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
+              >
+                发送测试通知
+              </button>
+            </div>
+          </section>
+        )}
 
         {user?.is_demo && (
           <section className="lace-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#F2C7D4]">
