@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'motion/react';
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { assetUrl } from '../lib/config';
@@ -153,7 +154,7 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
   const tx = zoomed ? pan.x : swipeOffset;
   const ty = zoomed ? pan.y : 0;
 
-  return (
+  const content = (
     <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: IOS_BACKDROP_ENTER }}
@@ -162,7 +163,10 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
       role="dialog"
       aria-modal="true"
       aria-label="图片放大预览"
-      onClick={onClose}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
     >
       {/* Top toolbar */}
       <div
@@ -263,4 +267,6 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
       )}
     </m.div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

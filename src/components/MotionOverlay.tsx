@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { m, useDragControls, type DragControls, type PanInfo } from 'motion/react';
 import {
   IOS_BACKDROP_ENTER,
@@ -79,7 +80,7 @@ export function MotionSheetModal({
     ? { y: '100%', opacity: 1, transition: IOS_SHEET_EXIT }
     : { opacity: 0, scale: 0.96, y: 10, transition: IOS_MODAL_EXIT };
 
-  return (
+  const content = (
     <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: IOS_BACKDROP_ENTER }}
@@ -88,7 +89,8 @@ export function MotionSheetModal({
       role={role}
       aria-modal="true"
       aria-label={ariaLabel}
-      onClick={() => {
+      onClick={(e) => {
+        e.stopPropagation();
         if (!disableBackdropClose) onClose?.();
       }}
     >
@@ -119,6 +121,8 @@ export function MotionSheetModal({
       </m.div>
     </m.div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }
 
 interface MotionDialogModalProps {
@@ -147,7 +151,7 @@ export function MotionDialogModal({
   disableBackdropClose = false,
   children,
 }: MotionDialogModalProps) {
-  return (
+  const content = (
     <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: IOS_BACKDROP_ENTER }}
@@ -156,7 +160,8 @@ export function MotionDialogModal({
       role={role}
       aria-modal="true"
       aria-label={ariaLabel}
-      onClick={() => {
+      onClick={(e) => {
+        e.stopPropagation();
         if (!disableBackdropClose) onClose?.();
       }}
     >
@@ -171,4 +176,6 @@ export function MotionDialogModal({
       </m.div>
     </m.div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(content, document.body) : content;
 }

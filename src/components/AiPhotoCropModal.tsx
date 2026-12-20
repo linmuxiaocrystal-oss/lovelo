@@ -212,7 +212,7 @@ export function AiPhotoCropModal({
         <MotionDialogModal
           zIndexClass="z-[70]"
           backdropClassName="bg-[#3D242C]/48 md:backdrop-blur-[2px]"
-          panelClassName="glass-dialog w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/80 overflow-hidden"
+          panelClassName="glass-dialog w-full max-w-sm max-h-[92dvh] flex flex-col rounded-3xl border-2 border-[var(--gold)]/80 overflow-hidden"
           ariaLabel="框选裙子主体"
           disableBackdropClose
         >
@@ -237,7 +237,7 @@ export function AiPhotoCropModal({
           <LaceDivider />
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 overflow-y-auto">
           <div
             className="relative mx-auto rounded-2xl overflow-hidden bg-[#2D1C22] select-none cursor-grab active:cursor-grabbing"
             style={{ width: VIEW_W, height: VIEW_H, touchAction: 'none' }}
