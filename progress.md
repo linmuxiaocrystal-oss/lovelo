@@ -1,7 +1,7 @@
 # LOVELO 项目进度文档
 
 > 更新时间：2026-12-20  
-> 当前分支：`main`（最新功能提交：`bfa296f`）  
+> 当前分支：`main`（最新功能提交：`3c70ec3`）  
 > Service Worker 缓存版本：`lovelo-shell-v42`（已上线）
 
 ---
@@ -21,10 +21,10 @@
 
 - **前端**：React + TypeScript + Vite + Tailwind CSS + Lucide Icons（PWA + Capacitor Android）
 - **后端**：Express + TypeScript + `node:sqlite` + Zod
-- **测试**：Node.js 内置测试框架（`node --test tests/*.test.mjs`，已拆分为 `api.test.mjs`、`ai-unit.test.mjs` 与 `webSearch.test.mjs`）
+- **测试**：Node.js 内置测试框架（`node --test tests/*.test.mjs`，已拆分为 `api.test.mjs`、`account-recovery.test.mjs`、`ai-unit.test.mjs` 与 `webSearch.test.mjs`）
 - **主要目录**：
   - `src/`：前端页面、组件、API 封装、工具与常量
-  - `server/`：Express 路由、数据库初始化、鉴权与隐私隔离、图鉴/官网解析、AI 两阶段识图引擎与可选全网搜图模块
+  - `server/`：Express 路由、数据库初始化、鉴权与隐私隔离、邮件发信服务（`mailer.ts`）、图鉴/官网解析、模块化单次 VLM 识图引擎（`server/ai/`）与全网搜图模块（`webSearch.ts`）
   - `public/`：PWA manifest、图标与 `sw.js`
   - `android/`、`release/`：Android 客户端工程与打包产物目录
   - `tests/`：全栈 API 与核心解析/隐私边界自动化测试
@@ -101,6 +101,14 @@
 
 | Commit | 说明 |
 | --- | --- |
+| `3c70ec3` | 完善账号系统：选填邮箱注册、绑定验证邮箱、邮箱登录、6 位验证码找回密码、后台 SMTP/Resend 邮件配置与 30 分钟一次性重置链接 |
+| `a26e3ef` | 架构优化：路由级 `React.lazy` 懒加载分包（主包降至 `446 kB`）、接入前端 `tsc --noEmit` 与拆分纯单元测试套 |
+| `9ba90a2` | AI 防偏题：歧义裸词条件补 `(lolita OR 洛丽塔 OR 连衣裙)`（少于 2 条回退原词）并禁止非穿戴商品判为匹配 |
+| `0a497e9` | 邀请码升级：生成时同步给出专属邀请链接（兼容网页与 App），新用户点击链接注册自动绑定（新增 `/invite/:code`） |
+| `5e49465` | AI 识图准确率升级包：`3:4` 框选裁剪弹窗、域名加权排序、候选池扩容、上身照抗干扰提示词、中文补搜兜底、422 相似款参考、双语别名与管理员诊断日志 |
+| `64d8b87` | AI 识图结果支持切换「用我的图 / 用官方图」并联动放大预览与填入表单 |
+| `50d1d6c` | 修复千问思考模式导致的识图超时：追加 `enable_thinking: false` 并将兜底超时放宽至 60s |
+| `366376a` | 重构 AI 识图为模块化单次 VLM + Serper 以图搜图优先流水线（`server/ai/`），修复公网 Base URL 兜底与高置信自识别被覆盖问题 |
 | `bfa296f` | AI 识图加载进度改为单条连续百分比进度条与「兔子先生正在全力搜索中...」文案，移除三阶段提示 |
 | `299d9bb` | AI 识别未确认可靠同款时不再返回猜测结果：隐藏结果与候选、提示搜索失败且不扣蝴蝶结，保留纠偏会话与免费重搜 |
 | `5e10280` | 移除飘落花瓣与设置页「浪漫动效」卡片，其余动效保留，仅跟随系统「减少动态效果」 |
@@ -120,9 +128,9 @@
 
 ## 五、当前验证状态
 
-- **前端与服务端构建**：`npm run build` 通过。
-- **自动化测试**：`npm test`（`tests/api.test.mjs`）通过（`1 pass / 0 fail`），涵盖全栈 API、隐私边界、AI 两阶段重排、免费重搜计费与防盗用、AI 识别可靠性判定矩阵、未识别不扣费/不写流水/不消耗免费重搜、各官方商城解析器、Web Search 解析、SSRF 拦截、孤儿临时图清理及单品/图鉴分页接口。
-- **线上实测**：2026-12-20 最近一次部署后，`https://ovochat.xyz/lovelo/api/health` 返回 `200`，公网 `sw.js` 首行为 `CACHE_NAME = 'lovelo-shell-v36'`，页面引用 `index-B7EGApFK.js` / `index-CKGQnt6j.css`；线上 JS 已确认包含「兔子先生正在全力搜索中...」与 `ai-progress-fill`，不再包含旧三阶段提示代码。Liz Lisa、梦展望（DreamVS）、REFLEM、KRY clothing、MA\*RS 的多候选检索与图片镜像此前已在服务器上验证通过。
+- **前端与服务端校验及构建**：`npm run typecheck`（前后端严格 TS 检查）零报错，`npm run build` 通过（前端按路由懒加载分包，主包 `453.06 kB`，无超 500 kB 警告）。
+- **自动化测试**：`npm test`（`node --test tests/*.test.mjs`，共 4 个测试文件、**9 pass / 0 fail**），涵盖全栈 API、隐私边界、账号邮箱绑定/验证码重置/一次性重置链接/旧会话吊销、单次 VLM 识图与免费重搜计费、域名加权与条件补词、双语图鉴别名、各官方商城解析器、SSRF 拦截、孤儿临时图清理及单品/图鉴分页接口。
+- **线上实测**：2026-12-20 部署 `lovelo-shell-v42` 后，`https://ovochat.xyz/lovelo/api/health` 返回 `200`、`https://ovochat.xyz/lovelo/api/auth/recovery-status` 正常返回，公网 `sw.js` 首行为 `CACHE_NAME = 'lovelo-shell-v42'`，PM2 `lovelo` 状态 `online` 无报错；线上已配置 `ai_public_base_url` 与 Serper Google Lens（实测 200 OK），且 `qwen4-max`（配合 `enable_search: true`、`enable_thinking: false`）实测返回 `200`（耗时约 `1.1s`）。
 - **动效实测**：在隔离临时数据目录下用无头浏览器复测：设置页已无「浪漫动效」卡片与开关，旧本地偏好字段被清理，页面无花瓣节点；卡片错落入场、点赞爱心迸发（9 枚粒子）、账本补尾款彩带（46 片 + 横幅）均正常且无控制台报错；`npm run build`、前端类型检查与 `npm test` 通过。
 - **AI 未识别实测**：在隔离临时数据中用无头浏览器 mock 验证：未识别时只显示「搜索失败」卡，无「一键填入」/候选/旧结果，手动录入草稿与 AI 线索未被改动，余额显示不变；纠偏重搜失败后免费重搜仍保留 1 次并可继续成功重搜，无控制台报错。
 - **AI 进度条实测**：无头浏览器 mock 延迟请求验证：首次识别与补充线索重搜都只显示一条进度条和实时百分比（350ms 约 6% → 1.85s 约 36% → 4.35s 约 66%，随进度增长），文案为「兔子先生正在全力搜索中...」，不再出现任何阶段名称；请求结束后进度条消失并恢复结果展示，`role="progressbar"` 无障碍属性正确，无控制台报错。
@@ -131,7 +139,10 @@
 
 ## 六、后续可选计划
 
-- [ ] 在后台「AI 接口设置」中填入 **Serper** 等搜图引擎 API Key，开启全网 Google Lens 以图搜图（提升淘宝国牌、闲鱼转图与日牌新款命中率）。
+- [x] 在后台配置 **Serper** 搜图引擎 API Key 与 `ai_public_base_url`，开启全网 Google Lens 以图搜图（已线上验证连通）。
+- [x] 完成前端路由懒加载分包、前端 `tsc --noEmit` 与纯单元测试拆分。
+- [ ] 完成 **Resend** 域名 DNS 验证（腾讯云 DNSPod 添加 TXT/MX 记录），并在 `/me/mail-settings` 填入 `LOVELO <noreply@ovochat.xyz>` 启用全站邮箱验证码发信。
+- [ ] 拆分超大文件：`ItemFormModal.tsx`（1,645 行）、`CatalogPage.tsx`（1,013 行）与 `server/lolibrary.ts`（`server/importers/`）。
+- [ ] 为服务器 SQLite 数据库（`/opt/lovelo/data/lovelo.db`）配置每日自动热备份（保留最近 14 天）。
 - [ ] 根据实际使用反馈，将近期前端更新重新打包为新版 Android APK 并同步至下载页 / GitHub Releases。
 - [ ] 持续扩充公共图鉴（补充更多量产系、地雷系与热门国牌款式）。
-- [ ] 视使用规模考虑对 `tests/api.test.mjs` 拆分为多组独立测试用例、拆分超大组件文件并补充前端构建产物分包（消除 Vite 大于 500kB 的 chunk 提示）。
