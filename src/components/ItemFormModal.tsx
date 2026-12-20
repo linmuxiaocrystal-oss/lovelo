@@ -62,6 +62,22 @@ function estimateAiProgress(elapsedMs: number): number {
   );
 }
 
+function getAiOfficialImages(res: AiIdentifySuccess, userImgs: string[]): string[] {
+  const userSet = new Set(userImgs);
+  const official = (res.officialMatch?.images || []).filter((u) => u && !userSet.has(u));
+  if (official.length > 0) return official;
+
+  const firstCandImg = res.candidates?.find((c) => c.image && !userSet.has(c.image))?.image;
+  if (firstCandImg) return [firstCandImg];
+
+  const catalogImgs = (res.matchedCatalog?.[0]?.images || [])
+    .filter((u) => u && !userSet.has(u))
+    .slice(0, 2);
+  if (catalogImgs.length > 0) return catalogImgs;
+
+  return [];
+}
+
 export function ItemFormModal({
   initialItem,
   initialCatalogItem = null,
@@ -133,8 +149,21 @@ export function ItemFormModal({
   const [refiningAi, setRefiningAi] = useState(false);
   const [aiProgress, setAiProgress] = useState(0);
   const [aiResponse, setAiResponse] = useState<AiIdentifySuccess | null>(null);
+  const [aiImageSource, setAiImageSource] = useState<'user' | 'official'>('user');
   const [aiFailure, setAiFailure] = useState<string | null>(null);
   const [aiRefine, setAiRefine] = useState<{ token: string; freeRetriesLeft: number } | null>(null);
+
+  const aiOfficialImages = aiResponse ? getAiOfficialImages(aiResponse, aiImageUrls) : [];
+  const canChooseAiImage = aiImageUrls.length > 0 && aiOfficialImages.length > 0;
+  const activeAiPreviewImages = aiResponse
+    ? canChooseAiImage
+      ? aiImageSource === 'official'
+        ? aiOfficialImages
+        : aiImageUrls
+      : aiResponse.result.images.length > 0
+        ? aiResponse.result.images
+        : aiOfficialImages
+    : [];
 
   useEffect(() => {
     if (!identifyingAi && !refiningAi) {
@@ -190,7 +219,7 @@ export function ItemFormModal({
     };
   }, [entryMode, catalogQuery]);
 
-  const applyCatalogItem = (cat: CatalogItem) => {
+  const applyCatalogItem = (cat: CatalogItem, respectAiImageSource = false) => {
     setName(cat.name);
     setBrand(cat.brand);
     setCategory(cat.category);
@@ -199,7 +228,14 @@ export function ItemFormModal({
     if (cat.reference_price !== null && totalPrice === '') {
       setTotalPrice(String(cat.reference_price));
     }
-    if (cat.images.length > 0) {
+    if (respectAiImageSource && aiImageSource === 'user' && aiImageUrls.length > 0) {
+      setImages((prev) =>
+        Array.from(new Set([...aiImageUrls, ...prev.filter((u) => !cat.images.includes(u))])).slice(
+          0,
+          12,
+        ),
+      );
+    } else if (cat.images.length > 0) {
       setImages((prev) => {
         const merged = [...cat.images, ...prev.filter((u) => !cat.images.includes(u))];
         return merged.slice(0, 12);
@@ -294,6 +330,7 @@ export function ItemFormModal({
         imageUrls: aiImageUrls.length > 0 ? aiImageUrls : undefined,
       });
       setAiResponse(res);
+      setAiImageSource(aiImageUrls.length > 0 ? 'user' : 'official');
       setAiFailure(null);
       setAiRefine(
         res.refineToken
@@ -327,6 +364,7 @@ export function ItemFormModal({
         feedback: aiFeedback.trim(),
       });
       setAiResponse(res);
+      setAiImageSource(aiImageUrls.length > 0 ? 'user' : 'official');
       setAiFailure(null);
       setAiRefine(
         res.refineToken
@@ -346,7 +384,7 @@ export function ItemFormModal({
     }
   };
 
-  const applyAiResult = (includeOfficialImages = false) => {
+  const applyAiResult = (overrideSource?: 'user' | 'official') => {
     if (!aiResponse) return;
     const r = aiResponse.result;
     setName(r.name);
@@ -357,16 +395,22 @@ export function ItemFormModal({
     if (r.reference_price !== null && r.reference_price !== undefined && totalPrice === '') {
       setTotalPrice(String(r.reference_price));
     }
-    const officialImgs =
-      includeOfficialImages && aiResponse.officialMatch?.images?.length
-        ? aiResponse.officialMatch.images
-        : [];
-    const incomingImgs = [...officialImgs, ...r.images];
-    if (incomingImgs.length > 0) {
-      setImages((prev) => {
-        const merged = [...incomingImgs, ...prev];
-        return Array.from(new Set(merged)).slice(0, 12);
-      });
+    const source = overrideSource ?? aiImageSource;
+    const officialImgs = getAiOfficialImages(aiResponse, aiImageUrls);
+    const chosenImgs =
+      source === 'official' && officialImgs.length > 0
+        ? officialImgs
+        : aiImageUrls.length > 0
+          ? aiImageUrls
+          : r.images;
+    const excludedImgs = source === 'official' ? aiImageUrls : officialImgs;
+    if (chosenImgs.length > 0) {
+      setImages((prev) =>
+        Array.from(new Set([...chosenImgs, ...prev.filter((u) => !excludedImgs.includes(u))])).slice(
+          0,
+          12,
+        ),
+      );
     }
     setCatalogItemId(null);
     setAppliedCatalogName('');
@@ -382,9 +426,25 @@ export function ItemFormModal({
     if (cand.reference_price !== null && cand.reference_price !== undefined && totalPrice === '') {
       setTotalPrice(String(cand.reference_price));
     }
-    const incomingImgs = [cand.image, ...aiImageUrls].filter(Boolean);
-    if (incomingImgs.length > 0) {
-      setImages((prev) => Array.from(new Set([...incomingImgs, ...prev])).slice(0, 12));
+    let chosenImgs: string[] = [];
+    let excludedImgs: string[] = [];
+    if (aiImageSource === 'official' && cand.image) {
+      chosenImgs = [cand.image];
+      excludedImgs = aiImageUrls;
+    } else if (aiImageSource === 'user' && aiImageUrls.length > 0) {
+      chosenImgs = [...aiImageUrls];
+      excludedImgs = cand.image ? [cand.image] : [];
+    } else {
+      chosenImgs = [cand.image, ...aiImageUrls].filter(Boolean);
+      excludedImgs = [];
+    }
+    if (chosenImgs.length > 0) {
+      setImages((prev) =>
+        Array.from(new Set([...chosenImgs, ...prev.filter((u) => !excludedImgs.includes(u))])).slice(
+          0,
+          12,
+        ),
+      );
     }
     setCatalogItemId(cand.catalogId ?? null);
     setAppliedCatalogName(cand.catalogId ? cand.name : '');
@@ -871,17 +931,17 @@ export function ItemFormModal({
                         <div className="flex items-start gap-3.5">
                           <div
                             onClick={() => {
-                              if (aiResponse.result.images.length > 0) {
-                                setLightbox({ images: aiResponse.result.images, index: 0 });
+                              if (activeAiPreviewImages.length > 0) {
+                                setLightbox({ images: activeAiPreviewImages, index: 0 });
                               }
                             }}
-                            title={aiResponse.result.images.length > 0 ? '点击放大查看' : undefined}
+                            title={activeAiPreviewImages.length > 0 ? '点击放大查看' : undefined}
                             className={`w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-[var(--surface-soft)] shrink-0 ${
-                              aiResponse.result.images.length > 0 ? 'cursor-zoom-in' : ''
+                              activeAiPreviewImages.length > 0 ? 'cursor-zoom-in' : ''
                             }`}
                           >
                             <img
-                              src={assetUrl(aiResponse.result.images[0] || '/demo-assets/strawberry-jsk.svg')}
+                              src={assetUrl(activeAiPreviewImages[0] || '/demo-assets/strawberry-jsk.svg')}
                               alt={aiResponse.result.name}
                               className="w-full h-full object-cover"
                             />
@@ -942,6 +1002,45 @@ export function ItemFormModal({
                           </div>
                         </div>
 
+                        {canChooseAiImage && (
+                          <div className="bg-[var(--surface-soft)] border border-[var(--border-lace)] p-1 rounded-2xl grid grid-cols-2 gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setAiImageSource('user')}
+                              aria-pressed={aiImageSource === 'user'}
+                              className={`flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                                aiImageSource === 'user'
+                                  ? 'bg-white border border-[var(--accent)] text-[var(--accent-hover)] shadow-xs font-semibold'
+                                  : 'border border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                              }`}
+                            >
+                              <img
+                                src={assetUrl(aiImageUrls[0])}
+                                alt="我的图"
+                                className="w-7 h-7 rounded-lg object-cover border border-[var(--border-lace)] shrink-0"
+                              />
+                              <span>用我的图</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAiImageSource('official')}
+                              aria-pressed={aiImageSource === 'official'}
+                              className={`flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                                aiImageSource === 'official'
+                                  ? 'bg-white border border-[var(--accent)] text-[var(--accent-hover)] shadow-xs font-semibold'
+                                  : 'border border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                              }`}
+                            >
+                              <img
+                                src={assetUrl(aiOfficialImages[0])}
+                                alt="官方图"
+                                className="w-7 h-7 rounded-lg object-cover border border-[var(--border-lace)] shrink-0"
+                              />
+                              <span>用官方图</span>
+                            </button>
+                          </div>
+                        )}
+
                         <div className="flex items-center justify-end gap-2 pt-1">
                           <button
                             type="button"
@@ -952,7 +1051,7 @@ export function ItemFormModal({
                           </button>
                           <button
                             type="button"
-                            onClick={() => applyAiResult(false)}
+                            onClick={() => applyAiResult()}
                             className="btn-primary inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer"
                           >
                             <Check className="w-4 h-4" />
@@ -966,7 +1065,9 @@ export function ItemFormModal({
                       {aiResponse.candidates && aiResponse.candidates.length > 0 ? (
                         <div className="space-y-2">
                           <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-                            <span className="font-semibold">备选同款（点卡片直接填入）</span>
+                            <span className="font-semibold">
+                              {canChooseAiImage ? '备选同款（按上方所选图片填入）' : '备选同款（点卡片直接填入）'}
+                            </span>
                             {aiResponse.searchEngineUsed && (
                               <span className="text-[11px]">{aiResponse.searchEngineUsed}</span>
                             )}
@@ -1060,7 +1161,7 @@ export function ItemFormModal({
                             </a>
                             <button
                               type="button"
-                              onClick={() => applyAiResult(true)}
+                              onClick={() => applyAiResult('official')}
                               className="btn-soft px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer shrink-0"
                             >
                               用官图
@@ -1075,7 +1176,7 @@ export function ItemFormModal({
                               <button
                                 key={cat.id}
                                 type="button"
-                                onClick={() => applyCatalogItem(cat)}
+                                onClick={() => applyCatalogItem(cat, true)}
                                 className="flex sm:flex-col items-center sm:items-stretch gap-2.5 p-2 rounded-2xl bg-[var(--surface-soft)] border border-[var(--border-lace)] hover:border-[var(--accent)] text-left cursor-pointer transition-colors"
                               >
                                 <div className="w-12 h-12 sm:w-full sm:aspect-square rounded-xl overflow-hidden bg-white border border-[var(--border-lace)] shrink-0">

@@ -2,7 +2,7 @@
 
 > 更新时间：2026-12-20  
 > 当前分支：`main`（最新功能提交：`bfa296f`）  
-> Service Worker 缓存版本：`lovelo-shell-v37`（已上线）
+> Service Worker 缓存版本：`lovelo-shell-v38`（已上线）
 
 ---
 
@@ -13,7 +13,7 @@
 - **线上地址**：`https://ovochat.xyz/lovelo/`
 - **代码仓库**：`https://github.com/linmuxiaocrystal-oss/lovelo`
 - **健康检查**：`https://ovochat.xyz/lovelo/api/health`（当前返回 `200 OK`）
-- **当前线上状态**：`lovelo-shell-v37` 已部署，PM2 `lovelo` 状态 `online`（2026-12-20 更新）
+- **当前线上状态**：`lovelo-shell-v38` 已部署，PM2 `lovelo` 状态 `online`（2026-12-20 更新）
 
 ---
 
@@ -74,6 +74,7 @@
   1. `resolvePublicBaseUrl` 增加 `X-Forwarded-Host` / `Host` 自动兜底（过滤本地/内网地址），并在生产环境配置 `ai_public_base_url`，让 Serper Google Lens 以图搜图真正触发；
   2. 移除「无 exact 候选就强制覆盖为未识别」的错误约束——当候选无 `exact` 但模型本身明确认出了真实具体款式时，允许直接返回 `recognized: true`、`confidence: "high"`。
 - **修复千问思考模式超时**：线上实测 `qwen3.8-flash` 默认开启思考模式导致带图 + `enable_search: true` 超过 45 秒中止；现对千问/DashScope 兼容接口追加 `enable_thinking: false` 并将兜底超时放宽至 60 秒（上游不支持该字段时自动回退重试），实测响应降至约 1.6 秒。
+- **识图结果图片二选一（`用我的图 / 用官方图`）**：在 `ItemFormModal` 的 AI 识别结果卡内新增紧凑双图切换器（当同时存在用户上传图与搜到的官图/候选图/图鉴图时显示）；实时联动主预览图与 `ImageLightbox`，并在点击「一键填入表单」「备选同款」或「公共图鉴相似款」时仅填入所选来源的图片（不会混入未选来源的图，也不会自动填写备注心得）。
 - **未识别不填表、不扣蝴蝶结**：保持 `isReliableAiIdentification` 判定与 `422 AI_NOT_RECOGNIZED` 返回契约（失败不扣费、不消耗免费纠偏次数、保留已有纠偏会话）。
 - **免费纠偏重搜与蝴蝶结计费**：`ai_refine_sessions` 表（30 分钟有效、绑定账号），每次成功识别赠送 **1 次免费「补充线索重搜」**，第 2 次起正常扣费；管理员免扣。
 - **识图过程与填入细节**：单一连续进度条（上限 95%）+ 魔法棒 +「兔子先生正在全力搜索中...」；应用结果时不会自动填写「备注心得」栏。
