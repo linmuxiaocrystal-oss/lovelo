@@ -25,6 +25,7 @@ import {
 import { seedIfEmpty } from '../dist/server/seed.js';
 import { cleanupOrphanUploads } from '../dist/server/uploadCleanup.js';
 import {
+  buildScopedFashionTextQuery,
   isPrivateOrReservedIp,
   parseSearchApiLensResponse,
   parseSerpApiLensResponse,
@@ -777,6 +778,18 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
       scoreWebCandidateDomain('https://www.pinterest.com/pin/123456'),
   );
   assert.equal(scoreWebCandidateDomain('https://jp.mercari.com/item/m12345'), 30);
+
+  // Conditional apparel-domain scoping for bare text queries
+  assert.equal(
+    buildScopedFashionTextQuery('香水小熊'),
+    '香水小熊 (lolita OR 洛丽塔 OR 连衣裙)',
+  );
+  assert.equal(
+    buildScopedFashionTextQuery('Liz Lisa 蝴蝶结两件套'),
+    'Liz Lisa 蝴蝶结两件套',
+  );
+  assert.equal(buildScopedFashionTextQuery('草莓蛋糕 JSK'), '草莓蛋糕 JSK');
+  assert.equal(buildScopedFashionTextQuery('REFLEM 卫衣'), 'REFLEM 卫衣');
 
   // Bilingual catalog alias matching
   const aliasHits = findMatchingCatalogItems(db, {

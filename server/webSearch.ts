@@ -387,12 +387,26 @@ async function runLensSearch(
   return [];
 }
 
-async function runTextImageSearch(
+const APPAREL_OR_DOMAIN_RE =
+  /(?:lolita|洛丽塔|lo裙|\blo\b|\bjsk\b|\bop\b|\bsk\b|\bset\b|setup|dress|skirt|blouse|shirt|coat|cape|bonnet|\bkc\b|shoes?|bags?|裙|衬衫|外套|卫衣|开衫|两件套|套装|头饰|发箍|边夹|裙撑|鞋|靴|袜|包|洋装|洋服|量产|地雷|亚文化|国牌|日牌)/i;
+
+const KNOWN_FASHION_BRAND_RE =
+  /(?:angelic\s*pretty|\bap\b|\bbaby\b|btssb|alice\s+and\s+the\s+pirates|aatp|metamorphose|innocent\s*world|victorian\s*maiden|mary\s*magdalene|liz\s*lisa|ank\s*rouge|secret\s*honey|rojita|ma\*?rs|dearmylove|dreamvs|梦展望|reflem|dimmoire|\bkry\b|amilige|galfy|travas|axes\s*femme|amavel|swankiss|honey\s*cinnamon|evelyn|noemie|pium|to\s*alice|nyanya|仲夏物语|南鹿鸣|宝石匣|梗豆)/i;
+
+export function buildScopedFashionTextQuery(rawQuery: string): string {
+  const clean = rawQuery.trim();
+  if (!clean) return '';
+  if (APPAREL_OR_DOMAIN_RE.test(clean) || KNOWN_FASHION_BRAND_RE.test(clean)) {
+    return clean;
+  }
+  return `${clean} (lolita OR 洛丽塔 OR 连衣裙)`;
+}
+
+async function fetchTextImageSearch(
   settings: SearchEngineSettings,
-  textQuery: string,
+  q: string,
 ): Promise<WebSearchCandidate[]> {
   const { provider, api_key } = settings;
-  const q = textQuery.trim();
   if (!q) return [];
 
   let res: Response;
@@ -425,6 +439,31 @@ async function runTextImageSearch(
   }
 
   return [];
+}
+
+async function runTextImageSearch(
+  settings: SearchEngineSettings,
+  textQuery: string,
+): Promise<WebSearchCandidate[]> {
+  const raw = textQuery.trim();
+  if (!raw) return [];
+
+  const scoped = buildScopedFashionTextQuery(raw);
+  const first = await fetchTextImageSearch(settings, scoped);
+  if (scoped === raw || first.length >= 2) {
+    return first;
+  }
+
+  const fallback = await fetchTextImageSearch(settings, raw);
+  const seen = new Set<string>();
+  const merged: WebSearchCandidate[] = [];
+  for (const item of [...first, ...fallback]) {
+    const key = item.url.replace(/#.*$/, '');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(item);
+  }
+  return merged;
 }
 
 const HIGH_TRUST_DOMAINS = [

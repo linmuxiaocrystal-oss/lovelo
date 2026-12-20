@@ -273,6 +273,7 @@ export async function analyzeAndSelectWithAi(
     '6. 两件套/Setup 归 SET，背带/吊带半裙归 SK，连衣裙归 OP（传统高腰大裙摆背带裙归 JSK），衬衫/卫衣/针织外套归 BLOUSE。',
     '7. 真人上身照抗干扰：若照片中有人物穿着裙子，请主动忽略人脸、头发/头饰、姿势、背景环境、内搭衬衫、外搭开衫/外套、包包以及滤镜色偏，仅聚焦主裙子的柄图图案、胸前蕾丝与蝴蝶结排布、领型和版型轮廓去比对官方候选图。',
     '8. 请在 final.search_keywords 中给出 2~4 个便于中文或日文二次搜图的特征关键词（如品牌+主柄图+品类），以便未直接命中时辅助检索。',
+    '9. 非服饰红线（极重要）：本应用只收录 Lolita / 量产系 / 地雷系 / 亚文化 / 国牌服饰及配套穿戴小物（头饰、蝴蝶结、鞋袜、包袋、裙撑、阳伞等）。任何非穿戴/偏题商品——包括但不限于香水/香氛（如 Moschino Toy 小熊香水）、美妆护肤、食品甜点/蛋糕、动漫电影角色、游乐设施、普通毛绒玩具或电子产品——在 ranked 中一律必须标为 unrelated（0 分），严禁判为 exact 或写入 final；若因此无法确认具体真实服饰款，请返回 recognized: false、confidence: "low"、name: ""。',
     '严格按以下 JSON 结构输出：',
     '{',
     '  "ranked": [{"id": "候选id", "matchLevel": "exact|similar|unrelated", "matchScore": 0到100整数}],',
