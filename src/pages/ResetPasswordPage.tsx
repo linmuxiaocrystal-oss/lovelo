@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, KeyRound, Lock } from 'lucide-react';
 import { CameoBrand, CornerFlourishes, PearlDivider } from '../components/DollhouseDecor';
+import { IcpFooter } from '../components/IcpFooter';
 import { LaceDivider } from '../components/LaceDivider';
 import { api } from '../lib/api';
 
@@ -185,6 +186,7 @@ export function ResetPasswordPage() {
           )}
         </div>
       </div>
+      <IcpFooter className="mt-6" />
     </div>
   );
 }
