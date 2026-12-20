@@ -619,7 +619,7 @@ export function ItemFormModal({
           <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
             {/* 4-mode segmented switcher */}
             {!isEdit && (
-              <div className="glass-pill grid grid-cols-4 p-1 rounded-full">
+              <div className="grid grid-cols-4 p-1 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]">
                 {(
                   [
                     ['manual', '手动录入'],
@@ -645,7 +645,7 @@ export function ItemFormModal({
                         <m.span
                           layoutId="item-form-mode-pill"
                           transition={IOS_SPRING_PILL}
-                          className="absolute inset-0 rounded-full glass-dock-thumb"
+                          className="absolute inset-0 rounded-full bg-white shadow-xs"
                         />
                       )}
                       <span className="relative z-10">{label}</span>

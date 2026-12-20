@@ -366,7 +366,7 @@ export function WardrobePage() {
                   className={`chip-press relative px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer ${
                     active
                       ? 'text-white border border-transparent'
-                      : 'glass-pill text-[var(--ink-muted)] hover:brightness-[0.98]'
+                      : 'glass-pill text-[var(--ink-muted)] hover:bg-[var(--surface-blush)]'
                   }`}
                 >
                   {active && (

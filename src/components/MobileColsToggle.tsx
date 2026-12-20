@@ -11,7 +11,7 @@ export function MobileColsToggle({
 }) {
   return (
     <div
-      className="sm:hidden glass-pill inline-flex items-center p-0.5 rounded-full shrink-0"
+      className="sm:hidden inline-flex items-center p-0.5 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)] shrink-0"
       role="group"
       aria-label="每行显示数量"
     >

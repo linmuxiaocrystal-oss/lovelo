@@ -25,9 +25,9 @@
   --glass-card-bg:
     linear-gradient(125deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 32%, transparent 56%),
     linear-gradient(165deg, rgba(255, 253, 254, 0.82) 0%, rgba(255, 248, 250, 0.68) 55%, rgba(255, 242, 246, 0.62) 100%);
-  --glass-pill-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 244, 247, 0.66) 100%);
-  --glass-active-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 236, 242, 0.86) 100%);
-  --glass-accent-pill: linear-gradient(180deg, #e5839f 0%, #d96b8a 58%, #c95879 100%);
+  --glass-pill-bg: rgba(255, 255, 255, 0.90);
+  --glass-active-pill: var(--surface-blush);
+  --glass-accent-pill: var(--accent);
   --glass-orb-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 240, 245, 0.70) 100%);
   --glass-sheet-bg: linear-gradient(180deg, rgba(255, 253, 254, 0.92) 0%, rgba(255, 247, 250, 0.86) 100%);
   --glass-toast-bg: linear-gradient(180deg, rgba(68, 40, 50, 0.84) 0%, rgba(54, 30, 39, 0.78) 100%);
@@ -134,15 +134,15 @@ body {
 }
 
 .btn-primary {
-  background: var(--glass-accent-pill);
+  background: var(--accent);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.36);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 6px 16px -6px rgba(217, 107, 138, 0.52);
-  transition: filter 260ms var(--ease-ios), box-shadow 260ms var(--ease-ios), transform 260ms var(--ease-ios);
+  border: 1px solid transparent;
+  box-shadow: 0 4px 12px -4px rgba(217, 107, 138, 0.45);
+  transition: background-color 260ms var(--ease-ios), transform 260ms var(--ease-ios);
 }
 
 .btn-primary:hover:not(:disabled) {
-  filter: brightness(0.96);
+  background: var(--accent-hover);
 }
 
 .btn-primary:active:not(:disabled) {
@@ -150,17 +150,16 @@ body {
 }
 
 .btn-soft {
-  background: var(--glass-pill-bg);
+  background: var(--surface-blush);
   color: var(--ink);
-  border: 1.5px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 4px 10px -6px rgba(173, 102, 124, 0.16);
+  border: 1.5px solid var(--border-lace);
   transition: background-color 280ms var(--ease-ios), border-color 280ms var(--ease-ios),
     transform 260ms var(--ease-ios);
 }
 
 .btn-soft:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(255, 245, 248, 0.96) 0%, rgba(253, 230, 237, 0.88) 100%);
-  border-color: #e2b4c3;
+  background: #fde6ed;
+  border-color: #e9b9c8;
 }
 
 .btn-soft:active:not(:disabled) {
@@ -194,24 +193,23 @@ body {
 }
 
 .glass-dock-thumb {
-  background: var(--glass-active-pill);
-  border: 1px solid rgba(255, 255, 255, 0.88);
+  background: var(--surface-blush);
+  border: 1px solid var(--border-lace);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    inset 0 -1px 0 rgba(217, 107, 138, 0.16),
-    0 6px 14px -6px rgba(173, 102, 124, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 4px 10px -6px rgba(173, 102, 124, 0.18);
 }
 
 .glass-pill {
-  background: var(--glass-pill-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-highlight-top), var(--glass-inner-glow), 0 4px 12px -8px rgba(173, 102, 124, 0.22);
+  background: rgba(255, 255, 255, 0.90);
+  border: 1px solid var(--border-lace);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 2px 8px -6px rgba(173, 102, 124, 0.14);
 }
 
 .glass-accent-pill {
-  background: var(--glass-accent-pill);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52), 0 8px 18px -8px rgba(217, 107, 138, 0.58);
+  background: var(--accent);
+  border: 1px solid transparent;
+  box-shadow: 0 2px 8px -2px rgba(217, 107, 138, 0.35);
 }
 
 .glass-orb {
@@ -227,12 +225,11 @@ body {
 .glass-orb-accent {
   position: relative;
   overflow: hidden;
-  background: var(--glass-accent-pill);
+  background: var(--accent);
   border: 1.5px solid rgba(255, 255, 255, 0.62);
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.68),
-    inset 0 -2px 6px rgba(155, 45, 80, 0.22),
-    0 14px 30px -8px rgba(217, 107, 138, 0.58);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
+    0 12px 26px -8px rgba(217, 107, 138, 0.52);
 }
 
 .glass-orb::after,
