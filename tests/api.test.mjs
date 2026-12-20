@@ -4,12 +4,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {
-  findMatchingCatalogItems,
-  isReliableAiIdentification,
-  parseAiJsonResponse,
-  resolvePublicBaseUrl,
-} from '../dist/server/ai.js';
+import { findMatchingCatalogItems } from '../dist/server/ai.js';
 import { createApp } from '../dist/server/app.js';
 import { createDatabase } from '../dist/server/db.js';
 import {
@@ -24,15 +19,6 @@ import {
 } from '../dist/server/lolibrary.js';
 import { seedIfEmpty } from '../dist/server/seed.js';
 import { cleanupOrphanUploads } from '../dist/server/uploadCleanup.js';
-import {
-  buildScopedFashionTextQuery,
-  isPrivateOrReservedIp,
-  parseSearchApiLensResponse,
-  parseSerpApiLensResponse,
-  parseSerperLensResponse,
-  scoreWebCandidateDomain,
-  validatePublicHttpsUrl,
-} from '../dist/server/webSearch.js';
 
 function createCookieClient(baseUrl) {
   let cookieHeader = '';
@@ -759,63 +745,12 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
     });
   });
 
-  // Public base URL resolution priority & localhost rejection
-  assert.equal(
-    resolvePublicBaseUrl(
-      { public_base_url: 'https://custom.example.com/lovelo/' },
-      { forwardedHost: 'ovochat.xyz', host: '127.0.0.1:3000' },
-    ),
-    'https://custom.example.com/lovelo',
-  );
-
-  // Domain trust scoring for web search reranking
-  assert.ok(
-    scoreWebCandidateDomain('https://lolibrary.org/items/ap-strawberry-jsk') >
-      scoreWebCandidateDomain('https://example.com/blog/dress'),
-  );
-  assert.ok(
-    scoreWebCandidateDomain('https://example.com/blog/dress') >
-      scoreWebCandidateDomain('https://www.pinterest.com/pin/123456'),
-  );
-  assert.equal(scoreWebCandidateDomain('https://jp.mercari.com/item/m12345'), 30);
-
-  // Conditional apparel-domain scoping for bare text queries
-  assert.equal(
-    buildScopedFashionTextQuery('香水小熊'),
-    '香水小熊 (lolita OR 洛丽塔 OR 连衣裙)',
-  );
-  assert.equal(
-    buildScopedFashionTextQuery('Liz Lisa 蝴蝶结两件套'),
-    'Liz Lisa 蝴蝶结两件套',
-  );
-  assert.equal(buildScopedFashionTextQuery('草莓蛋糕 JSK'), '草莓蛋糕 JSK');
-  assert.equal(buildScopedFashionTextQuery('REFLEM 卫衣'), 'REFLEM 卫衣');
-
   // Bilingual catalog alias matching
   const aliasHits = findMatchingCatalogItems(db, {
     query: 'AP strawberry',
   });
   assert.ok(aliasHits.length > 0);
   assert.ok(aliasHits.some((h) => h.item.name.includes('草莓')));
-  assert.equal(
-    resolvePublicBaseUrl(
-      { public_base_url: '' },
-      { forwardedHost: 'ovochat.xyz, proxy.local', host: '127.0.0.1:3000' },
-    ),
-    'https://ovochat.xyz/lovelo',
-  );
-  assert.equal(
-    resolvePublicBaseUrl({ public_base_url: '' }, { forwardedHost: '', host: 'ovochat.xyz:443' }),
-    'https://ovochat.xyz/lovelo',
-  );
-  assert.equal(
-    resolvePublicBaseUrl({ public_base_url: '' }, { forwardedHost: '', host: '127.0.0.1:3000' }),
-    '',
-  );
-  assert.equal(
-    resolvePublicBaseUrl({ public_base_url: '' }, { forwardedHost: 'localhost:5173', host: '192.168.1.5' }),
-    '',
-  );
 
   await new Promise((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
   const mockAddr = mockServer.address();
@@ -824,69 +759,6 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
     delete process.env.LOVELO_DISABLE_LOLIBRARY_LOOKUP;
     mockServer.close();
   });
-
-  // Recognition evidence matrix: only reliable matches count as success
-  const weakParsed = {
-    name: '粉色碎花泡泡袖方领连衣裙 OP',
-    confidence: 'medium',
-    recognized: false,
-  };
-  assert.equal(
-    isReliableAiIdentification({ parsed: weakParsed, candidates: [{ matchLevel: 'exact' }] }),
-    true,
-  );
-  assert.equal(
-    isReliableAiIdentification({
-      parsed: { name: '草莓鲜奶油蛋糕 JSK', confidence: 'high', recognized: true },
-    }),
-    true,
-  );
-  assert.equal(
-    isReliableAiIdentification({
-      parsed: { name: '草莓鲜奶油蛋糕 JSK', confidence: 'high', recognized: false },
-    }),
-    false,
-  );
-  assert.equal(
-    isReliableAiIdentification({
-      parsed: weakParsed,
-      candidates: [{ matchLevel: 'similar' }, { matchLevel: 'unrelated' }],
-      matchedCatalog: [{ name: '草莓鲜奶油蛋糕 JSK' }],
-    }),
-    false,
-  );
-  assert.equal(
-    isReliableAiIdentification({
-      parsed: { name: '草莓鲜奶油蛋糕 JSK', confidence: 'medium', recognized: false },
-      matchedCatalog: [{ name: '草莓鲜奶油蛋糕 JSK' }],
-    }),
-    true,
-  );
-  assert.equal(
-    isReliableAiIdentification({
-      parsed: { name: '蕾丝', confidence: 'medium', recognized: false },
-      matchedCatalog: [{ name: '草莓鲜奶油蛋糕 JSK' }],
-    }),
-    false,
-  );
-  const parsedNoName = parseAiJsonResponse(
-    JSON.stringify({
-      recognized: false,
-      name: '',
-      brand: '',
-      category: 'OP',
-      color: '樱花粉',
-      style_tag: '甜系',
-      confidence: 'low',
-      search_keywords: ['粉色 泡泡袖 连衣裙'],
-    }),
-  );
-  assert.equal(parsedNoName.recognized, false);
-  assert.equal(parsedNoName.name, '');
-  const parsedLegacyHigh = parseAiJsonResponse(
-    JSON.stringify({ name: '某款 JSK', confidence: 'high' }),
-  );
-  assert.equal(parsedLegacyHigh.recognized, true);
 
   // Fresh non-admin user with 0 bows for AI tests
   const hana = createCookieClient(baseUrl);
@@ -1496,56 +1368,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.equal(promoExpiredReg.status, 201);
   assert.equal(promoExpiredReg.json.user.bows, 0);
 
-  // 18. Web search parsers + SSRF guards
-  assert.equal(isPrivateOrReservedIp('127.0.0.1'), true);
-  assert.equal(isPrivateOrReservedIp('10.0.0.5'), true);
-  assert.equal(isPrivateOrReservedIp('192.168.1.10'), true);
-  assert.equal(isPrivateOrReservedIp('169.254.169.254'), true);
-  assert.equal(isPrivateOrReservedIp('::1'), true);
-  assert.equal(isPrivateOrReservedIp('::ffff:127.0.0.1'), true);
-  assert.equal(isPrivateOrReservedIp('8.8.8.8'), false);
-  await assert.rejects(() => validatePublicHttpsUrl('http://example.com/a.jpg'));
-  await assert.rejects(() => validatePublicHttpsUrl('https://127.0.0.1/a.jpg'));
-  await assert.rejects(() => validatePublicHttpsUrl('https://localhost/a.jpg'));
-
-  const serperParsed = parseSerperLensResponse({
-    organic: [
-      {
-        title: '仲夏物语 甜美草莓茶会 JSK',
-        link: 'https://example.com/item/1',
-        source: 'Taobao',
-        imageUrl: 'https://img.example.com/1.jpg',
-      },
-    ],
-  });
-  assert.equal(serperParsed.length, 1);
-  assert.equal(serperParsed[0].origin, 'web_lens');
-
-  const serpApiParsed = parseSerpApiLensResponse({
-    visual_matches: [
-      {
-        title: 'Angelic Pretty Strawberry JSK',
-        link: 'https://lolibrary.org/items/ap-1',
-        source: 'Lolibrary',
-        thumbnail: 'https://encrypted-tbn0.gstatic.com/images?q=1',
-      },
-    ],
-  });
-  assert.equal(serpApiParsed.length, 1);
-
-  const searchApiParsed = parseSearchApiLensResponse({
-    visual_matches: [
-      {
-        title: 'Liz Lisa Salon de Fraise Setup',
-        link: 'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/461-6370-0',
-        source: 'tokyokawaiilife',
-        image: { link: 'https://lizlisaadmin.fs-storage.jp/a.jpg' },
-      },
-    ],
-  });
-  assert.equal(searchApiParsed.length, 1);
-
-  // 19. DreamVS (梦展望 / DearMyLove) Boost product parser (link import remains intact)
+  // 18. DreamVS (梦展望 / DearMyLove) Boost product parser (link import remains intact)
   const dmlBoostParsed = parseDreamvsBoostProduct(
     {
       title: '【感謝祭クーポン対象】バルーン袖リボンリボンワンピース',

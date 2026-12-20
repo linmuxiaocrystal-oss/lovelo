@@ -2,7 +2,7 @@
 
 > 更新时间：2026-12-20  
 > 当前分支：`main`（最新功能提交：`bfa296f`）  
-> Service Worker 缓存版本：`lovelo-shell-v40`（已上线）
+> Service Worker 缓存版本：`lovelo-shell-v41`（已上线）
 
 ---
 
@@ -13,7 +13,7 @@
 - **线上地址**：`https://ovochat.xyz/lovelo/`
 - **代码仓库**：`https://github.com/linmuxiaocrystal-oss/lovelo`
 - **健康检查**：`https://ovochat.xyz/lovelo/api/health`（当前返回 `200 OK`）
-- **当前线上状态**：`lovelo-shell-v40` 已部署，PM2 `lovelo` 状态 `online`（2026-12-20 更新）
+- **当前线上状态**：`lovelo-shell-v41` 已部署，PM2 `lovelo` 状态 `online`（2026-12-20 更新）
 
 ---
 
@@ -21,7 +21,7 @@
 
 - **前端**：React + TypeScript + Vite + Tailwind CSS + Lucide Icons（PWA + Capacitor Android）
 - **后端**：Express + TypeScript + `node:sqlite` + Zod
-- **测试**：Node.js 内置测试框架（`node --test tests/api.test.mjs`）
+- **测试**：Node.js 内置测试框架（`node --test tests/*.test.mjs`，已拆分为 `api.test.mjs`、`ai-unit.test.mjs` 与 `webSearch.test.mjs`）
 - **主要目录**：
   - `src/`：前端页面、组件、API 封装、工具与常量
   - `server/`：Express 路由、数据库初始化、鉴权与隐私隔离、图鉴/官网解析、AI 两阶段识图引擎与可选全网搜图模块
@@ -88,6 +88,7 @@
 - **识图过程与填入细节**：单一连续进度条（上限 95%）+ 魔法棒 +「兔子先生正在全力搜索中...」；应用结果时不会自动填写「备注心得」栏。
 - **上传目录自动清理（`server/uploadCleanup.ts`）**：定时扫描数据库引用，自动清理未被引用且超过 24 小时的孤儿临时图片（启动 60 秒后首次执行，之后每 6 小时一次）。
 - **管理后台（`/me/ai-settings`）**：支持配置 OpenAI 兼容视觉大模型与全网以图搜图引擎、公网 Base URL、API Key 脱敏显示与清除、以及「测试连接」「测试搜图引擎」。
+- **前端路由懒加载与类型校验**：除首屏 `AuthPage` 与 `WardrobePage` 外，其余 16 个页面改为 `React.lazy` + `Suspense` 按需分包加载；新增 `src/vite-env.d.ts` 并在 `build:client` 与 `typecheck` 中接入前端 `tsc --noEmit`。
 
 ### 5. 多端发布与下载引导
 - 支持 PWA 添加到主屏幕及 Android APK 打包。

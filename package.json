@@ -6,11 +6,12 @@
   "description": "LOVELO — 甜美奶油蕾丝风 Lolita 衣橱与亲友互逛全栈 PWA 平台",
   "scripts": {
     "dev": "concurrently -n API,WEB -c magenta,cyan \"tsx watch server/index.ts\" \"vite\"",
-    "build:client": "vite build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "build:client": "tsc --noEmit && vite build",
     "build:server": "tsc -p tsconfig.server.json",
     "build": "npm run build:client && npm run build:server",
     "start": "node dist/server/index.js",
-    "test": "npm run build:server && node --test tests/api.test.mjs",
+    "test": "npm run build:server && node --test tests/*.test.mjs",
     "cap:sync": "npx cap sync android"
   },
   "dependencies": {
