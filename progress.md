@@ -2,7 +2,7 @@
 
 > 更新时间：2026-12-20  
 > 当前分支：`main`（最新功能提交：`3c70ec3`）  
-> Service Worker 缓存版本：`lovelo-shell-v45`（已上线）
+> Service Worker 缓存版本：`lovelo-shell-v46`（已上线）
 
 ---
 
@@ -13,7 +13,7 @@
 - **线上地址**：`https://ovochat.xyz/lovelo/`
 - **代码仓库**：`https://github.com/linmuxiaocrystal-oss/lovelo`
 - **健康检查**：`https://ovochat.xyz/lovelo/api/health`（当前返回 `200 OK`）
-- **当前线上状态**：`lovelo-shell-v45` 已部署，PM2 `lovelo` 状态 `online`（2026-12-20 更新）
+- **当前线上状态**：`lovelo-shell-v46` 已部署，PM2 `lovelo` 状态 `online`（2026-12-20 更新）
 
 ---
 
@@ -44,7 +44,6 @@
 - **衣橱单品长按快捷菜单（`ItemQuickActionSheet` + `useLongPress`）**：移动端长按 `300ms`（滑动超过 `10px` 自动取消防误触）或电脑端右键弹出奶油樱花粉底部抽屉；支持预约款一键「已补尾款 → 转已拥有」、状态秒切、私密切换、放大看图、编辑、查看详情与删除。
 - **UI 与手感全套优化**：统一按压回弹反馈（`:active`）、弹窗/底部抽屉入场动画、统一悬浮 Toast 与圆角确认框（替代原生 `window.confirm`）、图片加载骨架屏渐显（`FadeImage`）、页面切换淡入过渡、底部选中 Tab 浅粉底托、点赞爱心弹跳、移动端筛选栏渐隐边缘提示与「回到顶部」悬浮圆钮。
 - **浪漫动效（无设置开关）**：衣橱 / 公共图鉴 / 穿搭 / 亲友衣橱卡片错落入场、点赞成功时爱心与星屑迸发、补尾款成功时庆祝彩带与横幅、AI 识图加载时的魔法棒与单条百分比进度条。不含飘落花瓣，系统开启「减少动态效果」时自动暂停。
-- **丝滑过渡动画升级**：`ItemQuickActionSheet` / `ItemFormModal` / `ItemDetailModal` 支持退场动画与移动端顶部下拉跟手关闭（`useSheetDismiss`）；登录/注册、新增单品 4 模式、AI 图片二选一、2/3 列切换与移动端底部 5 Tab 选中底托全部升级为弹簧滑块（`sliding-pill-thumb`）；二级子页区分右推入 / 左退回方向动画；`ImageLightbox` 支持未放大下拉缩小关闭；`MobileColsToggle` 接入 `startViewTransition` 平滑切换，账本品牌占比条支持错落展开。
 - **单品与图鉴列表分页**：`GET /api/items` 与 `GET /api/catalog` 支持可选 `page`、`pageSize` 分页返回；衣橱页首屏 30 件按需「加载更多」，公共图鉴页接入服务端分页（每次 24 款）。
 
 ### 2. 账号、亲友社交、公告与蝴蝶结激励

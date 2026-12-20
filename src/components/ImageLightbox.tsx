@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { assetUrl } from '../lib/config';
 
@@ -13,46 +13,13 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
   const [index, setIndex] = useState(() => Math.min(Math.max(0, initialIndex), safeMax));
   const [zoomed, setZoomed] = useState(false);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [dismissY, setDismissY] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const [closing, setClosing] = useState(false);
-
-  const closingRef = useRef(false);
-  const closeTimerRef = useRef<number | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
   const dragRef = useRef<{
     x: number;
     y: number;
     px: number;
     py: number;
     moved: boolean;
-    axis: 'none' | 'x' | 'y';
   } | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
-    };
-  }, []);
-
-  const requestClose = useCallback(() => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    setIsDragging(false);
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      onCloseRef.current();
-      return;
-    }
-    setClosing(true);
-    closeTimerRef.current = window.setTimeout(() => {
-      onCloseRef.current();
-    }, 170);
-  }, []);
 
   useEffect(() => {
     setIndex((prev) => Math.min(Math.max(0, prev), safeMax));
@@ -61,13 +28,12 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
   useEffect(() => {
     setZoomed(false);
     setPan({ x: 0, y: 0 });
-    setDismissY(0);
   }, [index]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        requestClose();
+        onClose();
       } else if (e.key === 'ArrowLeft' && images.length > 1) {
         setIndex((prev) => (prev - 1 + images.length) % images.length);
       } else if (e.key === 'ArrowRight' && images.length > 1) {
@@ -76,7 +42,7 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [images.length, requestClose]);
+  }, [images.length, onClose]);
 
   if (images.length === 0) return null;
 
@@ -93,7 +59,6 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
   };
 
   const toggleZoom = () => {
-    setDismissY(0);
     setZoomed((z) => {
       if (z) setPan({ x: 0, y: 0 });
       return !z;
@@ -101,7 +66,6 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLImageElement>) => {
-    if (closingRef.current) return;
     e.stopPropagation();
     dragRef.current = {
       x: e.clientX,
@@ -109,42 +73,24 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
       px: pan.x,
       py: pan.y,
       moved: false,
-      axis: 'none',
     };
-    setIsDragging(true);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLImageElement>) => {
-    const st = dragRef.current;
-    if (!st) return;
-    const dx = e.clientX - st.x;
-    const dy = e.clientY - st.y;
+    if (!dragRef.current) return;
+    const dx = e.clientX - dragRef.current.x;
+    const dy = e.clientY - dragRef.current.y;
     if (Math.hypot(dx, dy) > 6) {
-      st.moved = true;
+      dragRef.current.moved = true;
     }
     if (zoomed) {
       const limitX = Math.max(180, window.innerWidth * 0.45);
       const limitY = Math.max(200, window.innerHeight * 0.45);
       setPan({
-        x: Math.max(-limitX, Math.min(limitX, st.px + dx)),
-        y: Math.max(-limitY, Math.min(limitY, st.py + dy)),
+        x: Math.max(-limitX, Math.min(limitX, dragRef.current.px + dx)),
+        y: Math.max(-limitY, Math.min(limitY, dragRef.current.py + dy)),
       });
-      return;
-    }
-    if (st.axis === 'none' && Math.hypot(dx, dy) > 8) {
-      if (dy > 0 && dy > Math.abs(dx) * 1.15) {
-        st.axis = 'y';
-      } else if (Math.abs(dx) >= Math.abs(dy)) {
-        st.axis = 'x';
-      }
-    }
-    if (st.axis === 'y') {
-      setDismissY(Math.max(0, dy));
     }
   };
 
@@ -152,48 +98,23 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
     e.stopPropagation();
     const state = dragRef.current;
     dragRef.current = null;
-    setIsDragging(false);
     if (!state) return;
 
     const dx = e.clientX - state.x;
-    const dy = e.clientY - state.y;
     if (!state.moved) {
       toggleZoom();
-    } else if (!zoomed && state.axis === 'y') {
-      if (dy > 100) {
-        requestClose();
-      } else {
-        setDismissY(0);
-      }
-    } else if (!zoomed && state.axis === 'x' && images.length > 1 && Math.abs(dx) > 48) {
+    } else if (!zoomed && images.length > 1 && Math.abs(dx) > 48) {
       setIndex((prev) => (prev + (dx < 0 ? 1 : -1) + images.length) % images.length);
-    } else {
-      setDismissY(0);
     }
   };
 
-  const dragScale = !zoomed && dismissY > 0 ? Math.max(0.7, 1 - dismissY / 650) : 1;
-  const imgScale = closing ? 0.92 : zoomed ? 1.85 : dragScale;
-  const imgTransform = zoomed
-    ? `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${imgScale})`
-    : `translate3d(0, ${dismissY}px, 0) scale(${imgScale})`;
-  const backdropOpacity =
-    !closing && dismissY > 0 ? Math.max(0.15, 1 - dismissY / 320) : undefined;
-
   return (
     <div
-      className={`fixed inset-0 z-[80] bg-[#24161B]/90 backdrop-blur-xs flex flex-col ${
-        closing ? 'modal-backdrop-exit' : 'modal-backdrop-anim'
-      }`}
-      style={
-        backdropOpacity !== undefined
-          ? { opacity: backdropOpacity, transition: isDragging ? 'none' : 'opacity 180ms ease' }
-          : undefined
-      }
+      className="fixed inset-0 z-[80] bg-[#24161B]/90 backdrop-blur-xs flex flex-col modal-backdrop-anim"
       role="dialog"
       aria-modal="true"
       aria-label="图片放大预览"
-      onClick={requestClose}
+      onClick={onClose}
     >
       {/* Top toolbar */}
       <div
@@ -219,7 +140,7 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
           </button>
           <button
             type="button"
-            onClick={requestClose}
+            onClick={onClose}
             className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer transition-colors active:scale-95"
             aria-label="关闭预览"
           >
@@ -249,13 +170,11 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
           style={{
-            transform: imgTransform,
-            opacity: closing ? 0 : 1,
+            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoomed ? 1.85 : 1})`,
           }}
           className={`max-h-[82dvh] max-w-[92vw] object-contain rounded-2xl shadow-2xl touch-none select-none ${
-            isDragging ? '' : 'transition-all duration-200 ease-out'
+            dragRef.current && zoomed ? '' : 'transition-transform duration-200'
           } ${zoomed ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'}`}
         />
 
@@ -271,11 +190,11 @@ export function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightb
         )}
       </div>
 
-      <div className="pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-[11px] text-white/65 pointer-events-none">
-        {images.length > 1
-          ? '点击放大 · 左右滑动切图 · 下拉关闭'
-          : '点击放大/还原 · 下拉关闭'}
-      </div>
+      {images.length > 1 && (
+        <div className="pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-[11px] text-white/65 pointer-events-none">
+          点击放大/还原 · 左右滑动切图 · 放大后可拖动查看细节
+        </div>
+      )}
     </div>
   );
 }

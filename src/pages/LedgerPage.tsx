@@ -227,7 +227,7 @@ export function LedgerPage() {
                   <p className="text-sm text-[var(--ink-muted)]">暂无数据</p>
                 ) : (
                   <div className="space-y-3">
-                    {stats.byBrand.map((b, idx) => {
+                    {stats.byBrand.map((b) => {
                       const pct = Math.max(8, Math.round((b.amount / maxBrandAmount) * 100));
                       return (
                         <div key={b.brand} className="space-y-1">
@@ -239,11 +239,8 @@ export function LedgerPage() {
                           </div>
                           <div className="h-2.5 rounded-full bg-[var(--surface-blush)] overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-[var(--accent)] ledger-bar-grow"
-                              style={{
-                                width: `${pct}%`,
-                                animationDelay: `${Math.min(idx, 8) * 45}ms`,
-                              }}
+                              className="h-full rounded-full bg-[var(--accent)]"
+                              style={{ width: `${pct}%` }}
                             />
                           </div>
                         </div>

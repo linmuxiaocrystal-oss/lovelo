@@ -44,7 +44,6 @@ import {
   SUPPORTED_IMPORT_STORES,
 } from '../lib/constants';
 import { compressImageFile } from '../lib/imageCompress';
-import { useSheetDismiss } from '../lib/useSheetDismiss';
 
 interface ItemFormModalProps {
   initialItem?: WardrobeItem | null;
@@ -88,16 +87,7 @@ export function ItemFormModal({
 }: ItemFormModalProps) {
   const { user, setUser } = useAuth();
   const { motionOn } = useMotion();
-  const { closing, requestClose, backdropStyle, sheetStyle, dragHandlers } = useSheetDismiss(onClose);
   const isEdit = Boolean(initialItem);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') requestClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [requestClose]);
   const [entryMode, setEntryMode] = useState<EntryMode>('manual');
 
   const [name, setName] = useState(initialItem?.name || initialCatalogItem?.name || '');
@@ -588,31 +578,20 @@ export function ItemFormModal({
 
   return (
     <div
-      className={`fixed inset-0 z-50 bg-[#3D242C]/35 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 ${
-        closing ? 'modal-backdrop-exit' : 'modal-backdrop-anim'
-      }`}
-      style={backdropStyle}
+      className="fixed inset-0 z-50 bg-[#3D242C]/35 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
       role="dialog"
       aria-modal="true"
       aria-label={isEdit ? '编辑衣橱单品' : '记入新单品'}
-      onClick={requestClose}
     >
-      <div
-        className={`bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden ${
-          closing ? 'modal-sheet-exit' : 'modal-sheet-anim'
-        }`}
-        style={sheetStyle}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="bg-[var(--surface-soft)] touch-none sm:touch-auto" {...dragHandlers}>
-          <div className="w-10 h-1 rounded-full bg-[var(--border-lace)] mx-auto mt-2.5 sm:hidden cursor-grab" />
-          <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
+      <div className="bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden modal-sheet-anim">
+        <div className="bg-[var(--surface-soft)]">
+          <div className="px-6 py-4 flex items-center justify-between">
             <h2 className="font-display text-xl font-bold text-[var(--ink)]">
               {isEdit ? '编辑单品' : '新增单品'}
             </h2>
             <button
               type="button"
-              onClick={requestClose}
+              onClick={onClose}
               className="w-8 h-8 rounded-full hover:bg-[var(--surface-blush)] flex items-center justify-center text-[var(--ink-muted)] cursor-pointer"
               aria-label="关闭"
             >
@@ -623,18 +602,9 @@ export function ItemFormModal({
         </div>
 
         <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
-          {/* 4-mode segmented switcher with sliding capsule */}
+          {/* 4-mode segmented switcher */}
           {!isEdit && (
-            <div className="relative grid grid-cols-4 p-1 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]">
-              <span
-                aria-hidden="true"
-                className="sliding-pill-thumb absolute top-1 left-1 bottom-1 w-[calc((100%-8px)/4)] rounded-full bg-white shadow-xs pointer-events-none"
-                style={{
-                  transform: `translateX(${
-                    (['manual', 'catalog', 'link', 'ai'] as const).indexOf(entryMode) * 100
-                  }%)`,
-                }}
-              />
+            <div className="grid grid-cols-4 p-1 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]">
               {(
                 [
                   ['manual', '手动录入'],
@@ -652,8 +622,10 @@ export function ItemFormModal({
                       setError('');
                       setEntryMode(mode);
                     }}
-                    className={`relative z-10 py-2 px-1 rounded-full text-[11px] sm:text-sm font-semibold cursor-pointer transition-colors truncate ${
-                      active ? 'text-[var(--accent-hover)]' : 'text-[var(--ink-muted)]'
+                    className={`py-2 px-1 rounded-full text-[11px] sm:text-sm font-semibold cursor-pointer transition-colors truncate ${
+                      active
+                        ? 'bg-white text-[var(--accent-hover)] shadow-xs'
+                        : 'text-[var(--ink-muted)]'
                     }`}
                   >
                     {label}
@@ -1122,22 +1094,15 @@ export function ItemFormModal({
                         </div>
 
                         {canChooseAiImage && (
-                          <div className="relative bg-[var(--surface-soft)] border border-[var(--border-lace)] p-1 rounded-2xl grid grid-cols-2">
-                            <span
-                              aria-hidden="true"
-                              className="sliding-pill-thumb absolute top-1 left-1 bottom-1 w-[calc((100%-8px)/2)] rounded-xl bg-white border border-[var(--accent)] shadow-xs pointer-events-none"
-                              style={{
-                                transform: `translateX(${aiImageSource === 'official' ? '100%' : '0%'})`,
-                              }}
-                            />
+                          <div className="bg-[var(--surface-soft)] border border-[var(--border-lace)] p-1 rounded-2xl grid grid-cols-2 gap-1">
                             <button
                               type="button"
                               onClick={() => setAiImageSource('user')}
                               aria-pressed={aiImageSource === 'user'}
-                              className={`relative z-10 flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                              className={`flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${
                                 aiImageSource === 'user'
-                                  ? 'text-[var(--accent-hover)] font-semibold'
-                                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                                  ? 'bg-white border border-[var(--accent)] text-[var(--accent-hover)] shadow-xs font-semibold'
+                                  : 'border border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
                               }`}
                             >
                               <img
@@ -1151,10 +1116,10 @@ export function ItemFormModal({
                               type="button"
                               onClick={() => setAiImageSource('official')}
                               aria-pressed={aiImageSource === 'official'}
-                              className={`relative z-10 flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                              className={`flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${
                                 aiImageSource === 'official'
-                                  ? 'text-[var(--accent-hover)] font-semibold'
-                                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                                  ? 'bg-white border border-[var(--accent)] text-[var(--accent-hover)] shadow-xs font-semibold'
+                                  : 'border border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]'
                               }`}
                             >
                               <img
@@ -1641,7 +1606,7 @@ export function ItemFormModal({
               <div className="flex items-center justify-end gap-3 pt-1">
                 <button
                   type="button"
-                  onClick={requestClose}
+                  onClick={onClose}
                   className="btn-soft px-5 py-2.5 rounded-full text-sm font-semibold cursor-pointer"
                 >
                   取消

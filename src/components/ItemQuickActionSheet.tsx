@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import {
   CheckCircle2,
   ChevronRight,
@@ -12,7 +11,6 @@ import {
 import type { WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import { STATUS_COLOR_MAP, STATUS_LABEL_MAP } from '../lib/constants';
-import { useSheetDismiss } from '../lib/useSheetDismiss';
 
 interface ItemQuickActionSheetProps {
   item: WardrobeItem;
@@ -46,16 +44,6 @@ export function ItemQuickActionSheet({
   onViewDetail,
   onDelete,
 }: ItemQuickActionSheetProps) {
-  const { closing, requestClose, backdropStyle, sheetStyle, dragHandlers } = useSheetDismiss(onClose);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') requestClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [requestClose]);
-
   const cover = item.images[0] || '/demo-assets/strawberry-jsk.svg';
   const statusLabel = STATUS_LABEL_MAP[item.status] || item.status;
   const priceText =
@@ -67,26 +55,20 @@ export function ItemQuickActionSheet({
 
   return (
     <div
-      className={`fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 ${
-        closing ? 'modal-backdrop-exit' : 'modal-backdrop-anim'
-      }`}
-      style={backdropStyle}
+      className="fixed inset-0 z-50 bg-[#3D242C]/38 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop-anim"
       role="dialog"
       aria-modal="true"
       aria-label={`${item.name} 快捷操作`}
-      onClick={requestClose}
+      onClick={onClose}
     >
       <div
-        className={`w-full sm:max-w-sm bg-white border-t-2 sm:border-2 border-[var(--gold)]/85 rounded-t-[28px] sm:rounded-3xl p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl ${
-          closing ? 'modal-sheet-exit' : 'modal-sheet-anim'
-        }`}
-        style={sheetStyle}
+        className="w-full sm:max-w-sm bg-white border-t-2 sm:border-2 border-[var(--gold)]/85 rounded-t-[28px] sm:rounded-3xl p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl modal-sheet-anim"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Drag Handle + Header Preview */}
-        <div className="touch-none sm:touch-auto" {...dragHandlers}>
-          <div className="w-10 h-1 rounded-full bg-[var(--border-lace)] mx-auto mb-3 sm:hidden cursor-grab" />
-          <div className="flex items-center gap-3 pb-3 border-b border-dashed border-[var(--border-lace)]">
+        <div className="w-9 h-1 rounded-full bg-[var(--border-lace)] mx-auto mb-3 sm:hidden" />
+
+        {/* Header Preview */}
+        <div className="flex items-center gap-3 pb-3 border-b border-dashed border-[var(--border-lace)]">
           <div className="w-13 h-13 rounded-2xl overflow-hidden border border-[var(--border-lace)] bg-[var(--surface-soft)] shrink-0">
             <img src={assetUrl(cover)} alt={item.name} className="w-full h-full object-cover" />
           </div>
@@ -102,7 +84,6 @@ export function ItemQuickActionSheet({
               </span>
             </p>
           </div>
-        </div>
         </div>
 
         {/* One-tap Balance Completion for Preorder */}
@@ -219,7 +200,7 @@ export function ItemQuickActionSheet({
 
         <button
           type="button"
-          onClick={requestClose}
+          onClick={onClose}
           className="btn-soft w-full mt-2.5 py-2.5 rounded-full text-sm font-semibold cursor-pointer"
         >
           取消

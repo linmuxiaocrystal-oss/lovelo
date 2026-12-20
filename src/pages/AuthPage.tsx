@@ -177,24 +177,16 @@ export function AuthPage() {
         <LaceDivider />
 
         <div className="p-6 sm:p-7 space-y-5">
-          {/* Segmented control with sliding capsule */}
-          <div className="relative grid grid-cols-2 p-1 rounded-full bg-[var(--surface-soft)] border border-[var(--border-lace)]">
-            <span
-              aria-hidden="true"
-              className="sliding-pill-thumb absolute top-1 left-1 bottom-1 w-[calc((100%-8px)/2)] rounded-full bg-white shadow-xs pointer-events-none"
-              style={{
-                transform: `translateX(${mode === 'register' ? '100%' : '0%'})`,
-                opacity: mode === 'forgot' ? 0 : 1,
-              }}
-            />
+          {/* Segmented control */}
+          <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--surface-soft)] border border-[var(--border-lace)]">
             <button
               type="button"
               onClick={() => {
                 setMode('login');
                 setError('');
               }}
-              className={`relative z-10 py-2 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
-                mode === 'login' ? 'text-[var(--accent-hover)]' : 'text-[var(--ink-muted)]'
+              className={`py-2 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+                mode === 'login' ? 'bg-white text-[var(--accent-hover)] shadow-xs' : 'text-[var(--ink-muted)]'
               }`}
             >
               登录衣橱
@@ -205,8 +197,10 @@ export function AuthPage() {
                 setMode('register');
                 setError('');
               }}
-              className={`relative z-10 py-2 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
-                mode === 'register' ? 'text-[var(--accent-hover)]' : 'text-[var(--ink-muted)]'
+              className={`py-2 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+                mode === 'register'
+                  ? 'bg-white text-[var(--accent-hover)] shadow-xs'
+                  : 'text-[var(--ink-muted)]'
               }`}
             >
               注册账号

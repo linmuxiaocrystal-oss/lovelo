@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUp,
@@ -33,23 +33,6 @@ const NAV_ITEMS = [
   { to: '/me', label: '我的', icon: UserRound },
 ];
 
-function isSubPagePath(pathname: string): boolean {
-  return (
-    pathname.startsWith('/me/') ||
-    pathname.startsWith('/friends/') ||
-    pathname.startsWith('/settings')
-  );
-}
-
-function getActiveNavIndex(pathname: string): number {
-  if (pathname === '/') return 0;
-  if (pathname.startsWith('/coords')) return 1;
-  if (pathname.startsWith('/ledger')) return 2;
-  if (pathname.startsWith('/friends')) return 3;
-  if (pathname.startsWith('/me') || pathname.startsWith('/settings')) return 4;
-  return 0;
-}
-
 export function Layout({
   children,
   onQuickAdd,
@@ -60,22 +43,6 @@ export function Layout({
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-
-  const prevPathRef = useRef<string>(location.pathname);
-  const transitionClass = (() => {
-    const prev = prevPathRef.current;
-    const curr = location.pathname;
-    if (prev === curr) return 'page-enter';
-    const prevSub = isSubPagePath(prev);
-    const currSub = isSubPagePath(curr);
-    if (!prevSub && currSub) return 'page-enter-push';
-    if (prevSub && !currSub) return 'page-enter-pop';
-    return 'page-enter';
-  })();
-  useEffect(() => {
-    prevPathRef.current = location.pathname;
-  }, [location.pathname]);
-  const activeNavIndex = getActiveNavIndex(location.pathname);
 
   const [env] = useState(() => detectClientEnv());
   const showPromo = shouldShowAppPromo();
@@ -227,7 +194,7 @@ export function Layout({
 
       {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-12">
-        <div key={location.pathname} className={transitionClass}>
+        <div key={location.pathname} className="page-enter">
           {children}
         </div>
       </main>
@@ -264,12 +231,7 @@ export function Layout({
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/96 backdrop-blur-md border-t-2 border-[var(--gold)]/70 pb-[env(safe-area-inset-bottom)]"
         aria-label="移动端导航"
       >
-        <div className="relative grid grid-cols-5 h-15 px-1.5 items-center">
-          <span
-            aria-hidden="true"
-            className="sliding-pill-thumb absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-12px)/5)] rounded-2xl bg-[var(--surface-blush)] pointer-events-none"
-            style={{ transform: `translateX(${activeNavIndex * 100}%)` }}
-          />
+        <div className="grid grid-cols-5 h-15 px-1.5 items-center">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
@@ -282,8 +244,10 @@ export function Layout({
                     isActive ||
                     (item.to === '/me' &&
                       (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
-                  return `relative z-10 nav-item-press flex flex-col items-center justify-center gap-0.5 py-1.5 mx-0.5 rounded-2xl text-xs font-medium ${
-                    active ? 'text-[var(--accent-hover)] font-semibold' : 'text-[var(--ink-muted)]'
+                  return `nav-item-press flex flex-col items-center justify-center gap-0.5 py-1.5 mx-0.5 rounded-2xl text-xs font-medium ${
+                    active
+                      ? 'bg-[var(--surface-blush)] text-[var(--accent-hover)] font-semibold'
+                      : 'text-[var(--ink-muted)]'
                   }`;
                 }}
               >
