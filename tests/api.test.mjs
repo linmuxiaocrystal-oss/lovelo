@@ -5,12 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
-  extractDreamvsSearchCandidates,
-  extractStoreSearchCandidates,
-  extractStoreSearchProductUrls,
   isReliableAiIdentification,
   parseAiJsonResponse,
-  selectOfficialImageSources,
+  resolvePublicBaseUrl,
 } from '../dist/server/ai.js';
 import { createApp } from '../dist/server/app.js';
 import { createDatabase } from '../dist/server/db.js';
@@ -643,15 +640,16 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   const delAnn = await demo(`/api/admin/announcements/${annId}`, { method: 'DELETE' });
   assert.equal(delAnn.status, 200);
 
-  // 15. AI identification & admin AI settings (mock OpenAI-compatible 2-stage VLM server)
+  // 15. AI identification & admin AI settings (mock OpenAI-compatible single-pass VLM server)
   process.env.LOVELO_DISABLE_LOLIBRARY_LOOKUP = '1';
   let mockFail = false;
   let mockUnrecognized = false;
+  let mockNoExactHighConf = false;
   let mockHits = 0;
   let lastSawImageUrl = false;
-  let lastStage1ImageCount = 0;
-  let lastStage1SawFeedback = false;
-  let lastStage2SawCandidates = false;
+  let lastVlmImageCount = 0;
+  let lastVlmSawFeedback = false;
+  let lastVlmSawCandidates = false;
   const mockServer = http.createServer((req, res) => {
     let raw = '';
     req.on('data', (c) => {
@@ -665,38 +663,71 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
         return;
       }
       const body = JSON.parse(raw || '{}');
-      const sysMsg = Array.isArray(body.messages) ? String(body.messages[0]?.content || '') : '';
       const userMsg = Array.isArray(body.messages) ? body.messages[body.messages.length - 1] : null;
-      const isStage2 = sysMsg.includes('视觉查重');
+      const contentText = Array.isArray(userMsg?.content)
+        ? String(userMsg.content[0]?.text || '')
+        : String(userMsg?.content || '');
 
-      if (isStage2) {
-        lastStage2SawCandidates = true;
-        const promptText = Array.isArray(userMsg?.content)
-          ? String(userMsg.content[0]?.text || '')
-          : String(userMsg?.content || '');
-        const ids = [...promptText.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
-        const ranked = mockUnrecognized
-          ? ids.map((id, idx) => ({
+      lastVlmSawFeedback = contentText.includes('纠偏线索');
+      const ids = [...contentText.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+      lastVlmSawCandidates = ids.length > 0;
+
+      if (userMsg && Array.isArray(userMsg.content)) {
+        const imgParts = userMsg.content.filter(
+          (p) => p?.type === 'image_url' && typeof p?.image_url?.url === 'string' && p.image_url.url.startsWith('data:image/'),
+        );
+        lastSawImageUrl = imgParts.length > 0;
+        // Count only user images (labeled 【用户原图 ...】)
+        const userImgCount = userMsg.content.filter(
+          (p) => p?.type === 'text' && typeof p?.text === 'string' && p.text.startsWith('【用户原图'),
+        ).length;
+        lastVlmImageCount = userImgCount || imgParts.length;
+      } else {
+        lastSawImageUrl = false;
+        lastVlmImageCount = 0;
+      }
+
+      const ranked = mockUnrecognized
+        ? ids.map((id, idx) => ({
+            id,
+            matchLevel: idx === 0 ? 'similar' : 'unrelated',
+            matchScore: idx === 0 ? 52 : 10,
+          }))
+        : mockNoExactHighConf
+          ? ids.map((id) => ({
               id,
-              matchLevel: idx === 0 ? 'similar' : 'unrelated',
-              matchScore: idx === 0 ? 52 : 10,
+              matchLevel: 'similar',
+              matchScore: 60,
             }))
           : ids.map((id, idx) => ({
               id,
               matchLevel: idx === 0 ? 'exact' : 'unrelated',
               matchScore: idx === 0 ? 92 : 12,
             }));
-        const final = mockUnrecognized
+
+      const final = mockUnrecognized
+        ? {
+            name: '粉色碎花泡泡袖方领连衣裙 OP',
+            brand: '',
+            category: 'OP',
+            color: '樱花粉',
+            style_tag: '甜系',
+            reference_price: null,
+            confidence: 'medium',
+            recognized: false,
+            notes: '',
+          }
+        : mockNoExactHighConf
           ? {
-              name: '粉色碎花泡泡袖方领连衣裙 OP',
-              brand: '',
+              name: '小众复古茶会蕾丝 OP',
+              brand: 'Mary Magdalene',
               category: 'OP',
-              color: '樱花粉',
-              style_tag: '甜系',
-              reference_price: null,
-              confidence: 'medium',
-              recognized: false,
-              notes: '',
+              color: '奶白',
+              style_tag: '古典',
+              reference_price: 2200,
+              confidence: 'high',
+              recognized: true,
+              notes: '模型自身直接认出的真实款式',
             }
           : {
               name: '草莓鲜奶油蛋糕 JSK',
@@ -709,75 +740,14 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
               recognized: true,
               notes: '奶油蛋糕甜系柄图款',
             };
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(
-          JSON.stringify({
-            choices: [
-              {
-                message: {
-                  content: JSON.stringify({
-                    ranked,
-                    final,
-                  }),
-                },
-              },
-            ],
-          }),
-        );
-        return;
-      }
 
-      const contentText = Array.isArray(userMsg?.content)
-        ? String(userMsg.content[0]?.text || '')
-        : String(userMsg?.content || '');
-      lastStage1SawFeedback = contentText.includes('纠偏线索');
-
-      if (userMsg && Array.isArray(userMsg.content)) {
-        const imgParts = userMsg.content.filter(
-          (p) => p?.type === 'image_url' && typeof p?.image_url?.url === 'string' && p.image_url.url.startsWith('data:image/'),
-        );
-        lastSawImageUrl = imgParts.length > 0;
-        lastStage1ImageCount = imgParts.length;
-      } else {
-        lastSawImageUrl = false;
-        lastStage1ImageCount = 0;
-      }
-      const stage1Content = mockUnrecognized
-        ? {
-            name: '粉色碎花泡泡袖方领连衣裙 OP',
-            brand: '',
-            category: 'OP',
-            color: '樱花粉',
-            style_tag: '甜系',
-            reference_price: null,
-            confidence: 'low',
-            recognized: false,
-            visual_features: '粉色碎花、泡泡袖、方领',
-            notes: '',
-            search_keywords: ['粉色 泡泡袖 连衣裙'],
-          }
-        : {
-            name: '草莓鲜奶油蛋糕 JSK',
-            brand: 'Angelic Pretty',
-            category: 'JSK',
-            color: '樱花粉',
-            style_tag: '甜系',
-            reference_price: 1880,
-            confidence: 'medium',
-            recognized: false,
-            visual_features: '草莓蛋糕印花',
-            notes: '',
-            search_keywords: ['Strawberry Whip Cream JSK', 'Angelic Pretty'],
-          };
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(
         JSON.stringify({
           choices: [
             {
               message: {
-                content: JSON.stringify({
-                  ...stage1Content,
-                }),
+                content: JSON.stringify({ ranked, final }),
               },
             },
           ],
@@ -785,6 +755,34 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
       );
     });
   });
+
+  // Public base URL resolution priority & localhost rejection
+  assert.equal(
+    resolvePublicBaseUrl(
+      { public_base_url: 'https://custom.example.com/lovelo/' },
+      { forwardedHost: 'ovochat.xyz', host: '127.0.0.1:3000' },
+    ),
+    'https://custom.example.com/lovelo',
+  );
+  assert.equal(
+    resolvePublicBaseUrl(
+      { public_base_url: '' },
+      { forwardedHost: 'ovochat.xyz, proxy.local', host: '127.0.0.1:3000' },
+    ),
+    'https://ovochat.xyz/lovelo',
+  );
+  assert.equal(
+    resolvePublicBaseUrl({ public_base_url: '' }, { forwardedHost: '', host: 'ovochat.xyz:443' }),
+    'https://ovochat.xyz/lovelo',
+  );
+  assert.equal(
+    resolvePublicBaseUrl({ public_base_url: '' }, { forwardedHost: '', host: '127.0.0.1:3000' }),
+    '',
+  );
+  assert.equal(
+    resolvePublicBaseUrl({ public_base_url: '' }, { forwardedHost: 'localhost:5173', host: '192.168.1.5' }),
+    '',
+  );
 
   await new Promise((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
   const mockAddr = mockServer.address();
@@ -976,27 +974,42 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.ok(aiImgRes.json.refineToken);
   assert.equal(aiImgRes.json.freeRetriesLeft, 1);
 
-  // Dual image test + Stage 2 re-ranking filtering unrelated items + 1x free retry
+  // Dual image test + single-pass VLM call + unrelated candidate filtering + 1x free retry
   const grantDual = await demo(`/api/admin/users/${hanaId}/bows`, {
     method: 'POST',
     body: JSON.stringify({ delta: 2, note: '双图与免费重搜测试' }),
   });
   assert.equal(grantDual.status, 200);
 
+  const hitsBeforeDual = mockHits;
   const dualRes = await hana('/api/ai/identify', {
     method: 'POST',
     body: JSON.stringify({ query: '草莓鲜奶油蛋糕', imageUrls: [uploadedUrl, uploadedUrl2] }),
   });
   assert.equal(dualRes.status, 200);
   assert.equal(dualRes.json.recognized, true);
-  assert.equal(lastStage1ImageCount, 2);
-  assert.equal(lastStage2SawCandidates, true);
+  assert.equal(mockHits - hitsBeforeDual, 1); // Single-pass VLM: strictly 1 LLM call per request
+  assert.equal(lastVlmImageCount, 2);
+  assert.equal(lastVlmSawCandidates, true);
   assert.equal(dualRes.json.result.confidence, 'high');
   assert.ok(Array.isArray(dualRes.json.candidates));
-  assert.equal(dualRes.json.candidates.length, 1); // Stage 2 marked only index 0 exact, others unrelated -> filtered out
+  assert.equal(dualRes.json.candidates.length, 1); // Only index 0 exact, others unrelated -> filtered out
   assert.equal(dualRes.json.candidates[0].matchLevel, 'exact');
   assert.equal(dualRes.json.freeRetriesLeft, 1);
   assert.equal(dualRes.json.bows, 1);
+
+  // Even when candidates are all similar (no exact), a high-confidence recognized VLM result MUST succeed (no override wipe!)
+  mockNoExactHighConf = true;
+  const noExactRes = await demo('/api/ai/identify', {
+    method: 'POST',
+    body: JSON.stringify({ query: '草莓', imageUrls: [uploadedUrl] }),
+  });
+  mockNoExactHighConf = false;
+  assert.equal(noExactRes.status, 200);
+  assert.equal(noExactRes.json.recognized, true);
+  assert.equal(noExactRes.json.result.name, '小众复古茶会蕾丝 OP');
+  assert.equal(noExactRes.json.result.brand, 'Mary Magdalene');
+  assert.equal(noExactRes.json.result.confidence, 'high');
 
   // Cross-user cannot hijack Hana's refineToken for a free retry
   const stolenRetry = await momo('/api/ai/identify', {
@@ -1022,7 +1035,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   });
   assert.equal(freeRetryRes.status, 200);
   assert.equal(freeRetryRes.json.recognized, true);
-  assert.equal(lastStage1SawFeedback, true);
+  assert.equal(lastVlmSawFeedback, true);
   assert.equal(freeRetryRes.json.bowsCharged, 0);
   assert.equal(freeRetryRes.json.freeRetriesLeft, 0);
   assert.equal(freeRetryRes.json.bows, 1);
@@ -1438,130 +1451,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   assert.equal(promoExpiredReg.status, 201);
   assert.equal(promoExpiredReg.json.user.bows, 0);
 
-  // 18. AI brand routing & official store search result link extraction
-  assert.deepEqual(selectOfficialImageSources('Liz Lisa'), ['tokyokawaiilife']);
-  assert.deepEqual(selectOfficialImageSources('REFLEM'), ['acrotokyo']);
-  assert.deepEqual(selectOfficialImageSources('DimMoire'), ['acrotokyo']);
-  assert.deepEqual(selectOfficialImageSources('GALFY'), ['acrotokyo']);
-  assert.deepEqual(selectOfficialImageSources('TRAVAS TOKYO'), ['acrotokyo']);
-  assert.deepEqual(selectOfficialImageSources('KRY clothing'), ['kry']);
-  assert.deepEqual(selectOfficialImageSources('MA*RS'), ['lilimpark']);
-  assert.deepEqual(selectOfficialImageSources('Princess Melody'), ['lilimpark']);
-  assert.deepEqual(selectOfficialImageSources('Angelic Pretty'), ['lolibrary']);
-  assert.deepEqual(selectOfficialImageSources(''), ['lolibrary']);
-  assert.deepEqual(selectOfficialImageSources('', 'DimMoire パーカー'), ['acrotokyo']);
-  assert.deepEqual(selectOfficialImageSources('', 'liz lisa セットアップ'), ['tokyokawaiilife']);
-
-  assert.deepEqual(
-    extractStoreSearchProductUrls(
-      'lolibrary',
-      `<a href="https://lolibrary.org/items/ap-sugar-jsk">A</a><a href="https://lolibrary.org/items/ap-sugar-jsk">Dup</a>`,
-    ),
-    ['https://lolibrary.org/items/ap-sugar-jsk'],
-  );
-  assert.deepEqual(
-    extractStoreSearchProductUrls(
-      'tokyokawaiilife',
-      `<a href="https://www.tokyokawaiilife.jp/fs/lizlisaadmin/c/all-dresses">Cat</a>
-       <a href="https://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/461-6370-0">Item1</a>
-       <a href="/fs/lizlisaadmin/461-6370-0">Item1Dup</a>
-       <a href="/fs/lizlisaadmin/all-dresses/361-6251-0">Item2</a>`,
-    ),
-    [
-      'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/461-6370-0',
-      'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/461-6370-0',
-      'https://www.tokyokawaiilife.jp/fs/lizlisaadmin/all-dresses/361-6251-0',
-    ],
-  );
-  assert.deepEqual(
-    extractStoreSearchProductUrls(
-      'acrotokyo',
-      `<a href="/c/item/outer/blouson">Cat</a>
-       <a href="/c/item/dim26-020blk">Dim</a>
-       <a href="https://www.acrotokyo.com/c/item/rf26-h18">Ref</a>
-       <a href="/c/item/rf26-h18">RefDup</a>`,
-    ),
-    [
-      'https://www.acrotokyo.com/c/item/dim26-020blk',
-      'https://www.acrotokyo.com/c/item/rf26-h18',
-    ],
-  );
-  assert.deepEqual(
-    extractStoreSearchProductUrls(
-      'kry',
-      `<a href="https://www.kry.tokyo/items/167109617">1</a><a href="/items/167109617">Dup</a>`,
-    ),
-    ['https://www.kry.tokyo/items/167109617'],
-  );
-  assert.deepEqual(
-    extractStoreSearchProductUrls(
-      'lilimpark',
-      `<a href=/shop/shopdetail.html?brandcode=000000007379&search=MA&sort=>1</a>
-       <a href="https://lilimpark.jp/shopdetail/000000007379">Dup</a>
-       <a href="https://lilimpark.jp/shopdetail/000000007330">2</a>`,
-    ),
-    [
-      'https://lilimpark.jp/shopdetail/000000007379',
-      'https://lilimpark.jp/shopdetail/000000007330',
-    ],
-  );
-
-  // 19. Multi-candidate store search card extraction + web search parsers + SSRF guards
-  const tklCardHtml = `
-    <div class="gl_Item">
-      <a href="https://www.tokyokawaiilife.jp/fs/lizlisaadmin/461-6370-0"><img src="https://lizlisaadmin.fs-storage.jp/fs2cabinet/461/461-6370-0/461-6370-0-m-01-ll.jpg" /></a>
-      <h2 class="itemGroup"><a href="https://www.tokyokawaiilife.jp/fs/lizlisaadmin/461-6370-0">Salon de Fraise セットアップ</a></h2>
-      <span class="itemPrice">24,200円</span>
-    </div>`;
-  const tklCards = extractStoreSearchCandidates('tokyokawaiilife', tklCardHtml);
-  assert.equal(tklCards.length, 1);
-  assert.equal(tklCards[0].title, 'Salon de Fraise セットアップ');
-  assert.equal(tklCards[0].priceText, '24,200円');
-
-  const acroCardHtml = `
-    <div class="fs-c-productListItem" data-product-id="2718">
-      <a href="/c/item/rf26-h18"><img data-layzr="https://acrotokyo.itembox.cloud/product/027/000000002718/000000002718-37.jpg?size&#x3D;m" /></a>
-      <h3 class="fs-c-productNameHeading">REFLEM ハーネスパーカー</h3>
-      <span class="fs-c-price__value">17,380</span>
-    </div>`;
-  const acroCards = extractStoreSearchCandidates('acrotokyo', acroCardHtml);
-  assert.equal(acroCards.length, 1);
-  assert.equal(acroCards[0].brand, 'REFLEM');
-  assert.equal(acroCards[0].imageUrl, 'https://acrotokyo.itembox.cloud/product/027/000000002718/000000002718-37.jpg?size=m');
-
-  const kryCardHtml = `
-    <div class="item"><a href="https://www.kry.tokyo/items/145269909">
-      <div class="item-image">
-        <img data-src="https://baseec-img-mng.akamaized.net/images/item/origin/d0c6.jpg?q=90" alt="【即納】「ピカピカロンT」" />
-      </div>
-      <div class="item-title">【即納】「ピカピカロンT」</div>
-      <div class="item-price"><span class="price">JPY 11,550</span></div>
-    </a></div>`;
-  const kryCards = extractStoreSearchCandidates('kry', kryCardHtml);
-  assert.equal(kryCards.length, 1);
-  assert.equal(kryCards[0].title, '「ピカピカロンT」');
-  assert.equal(kryCards[0].priceText, '11,550円');
-
-  const lilimCardHtml = `
-    <div class="innerBox">
-      <a href=/shop/shopdetail.html?brandcode=000000007379&search=MA><img src="https://makeshop-multi-images.akamaized.net/lilimpark/itemimages/000000007379_pfzlr5i.jpg"></a>
-      <p class="name"><a href=/shop/shopdetail.html?brandcode=000000007379>【MA*RS】ショートファーブルゾン - ブラック size-F</a></p>
-      <p class="price">16,500円</p>
-    </div>`;
-  const lilimCards = extractStoreSearchCandidates('lilimpark', lilimCardHtml);
-  assert.equal(lilimCards.length, 1);
-  assert.equal(lilimCards[0].brand, 'MA*RS');
-  assert.equal(lilimCards[0].url, 'https://lilimpark.jp/shopdetail/000000007379');
-
-  const loliCardHtml = `
-    <div class="card">
-      <img src="https://cdn.lolibrary.org/uploads/item-1.jpg" />
-      <a href="https://lolibrary.org/items/indie-sherry-baby-strawberry-newspaper-jsk">Strawberry Newspaper JSK</a>
-    </div>`;
-  const loliCards = extractStoreSearchCandidates('lolibrary', loliCardHtml);
-  assert.equal(loliCards.length, 1);
-  assert.equal(loliCards[0].imageUrl, 'https://cdn.lolibrary.org/uploads/item-1.jpg');
-
+  // 18. Web search parsers + SSRF guards
   assert.equal(isPrivateOrReservedIp('127.0.0.1'), true);
   assert.equal(isPrivateOrReservedIp('10.0.0.5'), true);
   assert.equal(isPrivateOrReservedIp('192.168.1.10'), true);
@@ -1610,34 +1500,7 @@ test('LOVELO fullstack API & privacy boundary suite', async (t) => {
   });
   assert.equal(searchApiParsed.length, 1);
 
-  // 20. DreamVS (梦展望 / DearMyLove) brand routing, Boost search parser & product parser
-  assert.deepEqual(selectOfficialImageSources('DearMyLove'), ['dreamvs']);
-  assert.deepEqual(selectOfficialImageSources('梦展望'), ['dreamvs']);
-  assert.deepEqual(selectOfficialImageSources('', '梦展望 蝴蝶结连衣裙'), ['dreamvs']);
-
-  const dreamvsSearchCands = extractDreamvsSearchCandidates({
-    products: [
-      {
-        title: 'ガウンワンピース',
-        handle: '529836',
-        vendor: 'Newlyme',
-        price_min: 3990,
-        images_info: [{ src: 'https://cdn.shopify.com/s/files/1/0568/5025/1938/files/529836-01.jpg' }],
-      },
-      {
-        title: '【感謝祭クーポン対象】バルーン袖リボンリボンワンピース',
-        handle: '531127',
-        vendor: 'DearMyLove',
-        price_min: 6990,
-        images_info: [{ src: 'https://cdn.shopify.com/s/files/1/0568/5025/1938/files/531127-01.jpg' }],
-      },
-    ],
-  });
-  assert.equal(dreamvsSearchCands.length, 2);
-  assert.equal(dreamvsSearchCands[0].brand, 'DearMyLove'); // Girly line ranked ahead of Newlyme
-  assert.equal(dreamvsSearchCands[0].title, 'バルーン袖リボンリボンワンピース');
-  assert.equal(dreamvsSearchCands[0].url, 'https://dreamvs.jp/products/531127');
-
+  // 19. DreamVS (梦展望 / DearMyLove) Boost product parser (link import remains intact)
   const dmlBoostParsed = parseDreamvsBoostProduct(
     {
       title: '【感謝祭クーポン対象】バルーン袖リボンリボンワンピース',
