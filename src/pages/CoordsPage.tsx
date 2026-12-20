@@ -237,14 +237,14 @@ export function CoordsPage() {
             onClose={() => setShowCreate(false)}
             zIndexClass="z-50"
             backdropClassName="bg-[#3D242C]/35 md:backdrop-blur-[2px]"
-            panelClassName="bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border border-[var(--border-lace)] shadow-2xl flex flex-col overflow-hidden"
+            panelClassName="glass-sheet w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border border-[var(--glass-border)] flex flex-col overflow-hidden"
             ariaLabel="记录新穿搭"
             disableBackdropClose
           >
             {(dragControls) => (
               <>
                 <div
-                  className="px-6 py-4 border-b border-[var(--border-lace)] bg-[var(--surface-soft)] flex items-center justify-between touch-none sm:touch-auto shrink-0"
+                  className="px-6 py-4 border-b border-[var(--border-lace)] bg-[rgba(255,246,248,0.78)] flex items-center justify-between touch-none sm:touch-auto shrink-0"
                   onPointerDown={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
                     dragControls.start(e);

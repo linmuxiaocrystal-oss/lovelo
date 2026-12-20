@@ -212,11 +212,11 @@ export function AiPhotoCropModal({
         <MotionDialogModal
           zIndexClass="z-[70]"
           backdropClassName="bg-[#3D242C]/48 md:backdrop-blur-[2px]"
-          panelClassName="bg-white w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden"
+          panelClassName="glass-dialog w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/80 overflow-hidden"
           ariaLabel="框选裙子主体"
           disableBackdropClose
         >
-        <div className="bg-[var(--surface-soft)]">
+        <div className="bg-[rgba(255,246,248,0.78)]">
           <div className="px-5 py-3.5 flex items-center justify-between">
             <div>
               <h2 className="font-display text-lg font-bold text-[var(--ink)]">框选裙子主体</h2>

@@ -38,7 +38,7 @@ export function PublicSharePage() {
   return (
     <div className="min-h-dvh text-[var(--ink)]">
       <header className="sticky top-0 z-20">
-        <div className="bg-white/95 backdrop-blur-md">
+        <div className="glass-header">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
             <Link to="/" className="transition-transform duration-200 hover:scale-[1.03]">
               <CameoBrand />

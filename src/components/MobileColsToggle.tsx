@@ -11,7 +11,7 @@ export function MobileColsToggle({
 }) {
   return (
     <div
-      className="sm:hidden inline-flex items-center p-0.5 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)] shrink-0"
+      className="sm:hidden glass-pill inline-flex items-center p-0.5 rounded-full shrink-0"
       role="group"
       aria-label="每行显示数量"
     >
@@ -30,7 +30,7 @@ export function MobileColsToggle({
               <m.span
                 layoutId="mobile-cols-pill"
                 transition={IOS_SPRING_PILL}
-                className="absolute inset-0 rounded-full bg-[var(--accent)] shadow-xs"
+                className="absolute inset-0 rounded-full glass-accent-pill"
               />
             )}
             <span className="relative z-10">{cols}列</span>

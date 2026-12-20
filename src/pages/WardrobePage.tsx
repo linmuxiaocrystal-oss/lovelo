@@ -65,7 +65,7 @@ function WardrobeCard({
     >
       <CornerFlourishes compact={isCompact3} />
       <div
-        className={`overflow-hidden border border-[var(--border-lace)] sm:border-2 bg-[var(--surface-soft)] ${
+        className={`overflow-hidden border border-[var(--border-lace)] sm:border-2 bg-white/95 ${
           isCompact3
             ? 'aspect-[4/5] sm:aspect-square rounded-t-[32px] sm:rounded-t-[84px] rounded-b-[11px] sm:rounded-b-[18px]'
             : 'aspect-square rounded-t-[60px] sm:rounded-t-[84px] rounded-b-[16px] sm:rounded-b-[18px]'
@@ -366,14 +366,14 @@ export function WardrobePage() {
                   className={`chip-press relative px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap cursor-pointer ${
                     active
                       ? 'text-white border border-transparent'
-                      : 'bg-white text-[var(--ink-muted)] border border-[var(--border-lace)] hover:bg-[var(--surface-blush)]'
+                      : 'glass-pill text-[var(--ink-muted)] hover:brightness-[0.98]'
                   }`}
                 >
                   {active && (
                     <m.span
                       layoutId="wardrobe-status-pill"
                       transition={IOS_SPRING_PILL}
-                      className="absolute inset-0 rounded-full bg-[var(--accent)] shadow-xs"
+                      className="absolute inset-0 rounded-full glass-accent-pill"
                     />
                   )}
                   <span className="relative z-10">

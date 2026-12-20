@@ -325,14 +325,14 @@ export function AnnouncementsAdminPage() {
             onClose={() => setEditing(null)}
             zIndexClass="z-50"
             backdropClassName="bg-[#3D242C]/40 md:backdrop-blur-[2px]"
-            panelClassName="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden"
+            panelClassName="glass-sheet w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 overflow-hidden"
             ariaLabel="编辑公告"
             disableBackdropClose
           >
             {(dragControls) => (
               <>
                 <div
-                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
                   onPointerDown={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
                     dragControls.start(e);

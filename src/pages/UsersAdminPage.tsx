@@ -414,14 +414,14 @@ export function UsersAdminPage() {
             onClose={() => setDetailUser(null)}
             zIndexClass="z-50"
             backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
-            panelClassName="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden relative"
+            panelClassName="glass-sheet w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/78 overflow-hidden relative"
             ariaLabel="用户详细信息"
           >
             {(dragControls) => (
               <>
                 <CornerFlourishes />
                 <div
-                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
                   onPointerDown={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
                     dragControls.start(e);
@@ -552,14 +552,14 @@ export function UsersAdminPage() {
             onClose={() => setBowTarget(null)}
             zIndexClass="z-50"
             backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
-            panelClassName="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden"
+            panelClassName="glass-sheet w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/78 overflow-hidden"
             ariaLabel="调整蝴蝶结"
             disableBackdropClose
           >
             {(dragControls) => (
               <>
                 <div
-                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
                   onPointerDown={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
                     dragControls.start(e);
@@ -638,13 +638,13 @@ export function UsersAdminPage() {
             onClose={() => setResetLinkModal(null)}
             zIndexClass="z-50"
             backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
-            panelClassName="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden"
+            panelClassName="glass-sheet w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/78 overflow-hidden"
             ariaLabel="一次性重置链接"
           >
             {(dragControls) => (
               <>
                 <div
-                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
                   onPointerDown={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
                     dragControls.start(e);

@@ -17,6 +17,29 @@
   --shadow-cream: 0 12px 32px -12px rgba(173, 102, 124, 0.25);
   --shadow-card: 0 6px 20px -8px rgba(169, 98, 120, 0.16);
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Scheme A · 樱花水釉液态玻璃 Token */
+  --glass-header-bg: linear-gradient(180deg, rgba(255, 252, 253, 0.80) 0%, rgba(255, 248, 250, 0.68) 100%);
+  --glass-lace-fill: rgba(255, 250, 252, 0.76);
+  --glass-dock-bg: linear-gradient(180deg, rgba(255, 253, 254, 0.76) 0%, rgba(255, 245, 248, 0.64) 100%);
+  --glass-card-bg:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 32%, transparent 56%),
+    linear-gradient(165deg, rgba(255, 253, 254, 0.82) 0%, rgba(255, 248, 250, 0.68) 55%, rgba(255, 242, 246, 0.62) 100%);
+  --glass-pill-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 244, 247, 0.66) 100%);
+  --glass-active-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 236, 242, 0.86) 100%);
+  --glass-accent-pill: linear-gradient(180deg, #e5839f 0%, #d96b8a 58%, #c95879 100%);
+  --glass-orb-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 240, 245, 0.70) 100%);
+  --glass-sheet-bg: linear-gradient(180deg, rgba(255, 253, 254, 0.92) 0%, rgba(255, 247, 250, 0.86) 100%);
+  --glass-toast-bg: linear-gradient(180deg, rgba(68, 40, 50, 0.84) 0%, rgba(54, 30, 39, 0.78) 100%);
+  --glass-border: rgba(228, 192, 162, 0.68);
+  --glass-border-strong: rgba(255, 255, 255, 0.88);
+  --glass-highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --glass-highlight-rim: inset 0 -1px 0 rgba(228, 192, 162, 0.34);
+  --glass-inner-glow: inset 0 0 0 1px rgba(255, 255, 255, 0.48);
+  --glass-shadow-card: 0 10px 26px -12px rgba(173, 102, 124, 0.24), 0 2px 6px -2px rgba(173, 102, 124, 0.08);
+  --glass-shadow-dock: 0 16px 38px -12px rgba(140, 74, 96, 0.28), 0 4px 12px -4px rgba(140, 74, 96, 0.12);
+  --glass-blur: blur(18px) saturate(165%);
+  --glass-dock-blur: blur(22px) saturate(180%);
 }
 
 * {
@@ -66,10 +89,10 @@ body {
 }
 
 .lace-card {
-  background-color: var(--surface);
-  border: 1.5px solid #edd0da;
+  background: var(--glass-card-bg);
+  border: 1.5px solid var(--glass-border);
   border-radius: 24px;
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--glass-highlight-top), var(--glass-highlight-rim), var(--glass-inner-glow), var(--glass-shadow-card);
   transition: transform 300ms var(--ease-ios), box-shadow 300ms var(--ease-ios),
     border-color 280ms var(--ease-ios);
 }
@@ -77,41 +100,49 @@ body {
 .dollhouse-card {
   position: relative;
   overflow: hidden;
-  background-color: var(--surface);
-  border: 2px solid rgba(228, 192, 162, 0.78);
+  background: var(--glass-card-bg);
+  border: 1.5px solid var(--glass-border);
   border-radius: 26px;
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--glass-highlight-top), var(--glass-highlight-rim), var(--glass-inner-glow), var(--glass-shadow-card);
   transition: transform 300ms var(--ease-ios), box-shadow 300ms var(--ease-ios),
     border-color 280ms var(--ease-ios);
 }
 
+@media (min-width: 768px) {
+  .lace-card,
+  .dollhouse-card {
+    backdrop-filter: blur(10px) saturate(140%);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+  }
+}
+
 .lace-card-interactive:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-cream);
+  box-shadow: var(--glass-highlight-top), var(--glass-highlight-rim), var(--glass-inner-glow), var(--shadow-cream);
   border-color: #d9a7b8;
 }
 
 .lace-card-interactive:active {
   transform: scale(0.972);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--glass-highlight-top), var(--glass-shadow-card);
 }
 
 .cameo-medallion {
-  background: linear-gradient(180deg, #ffffff 0%, #fff4f7 100%);
-  border: 2px solid var(--gold);
-  box-shadow: 0 3px 12px -4px rgba(173, 102, 124, 0.2), inset 0 0 0 2px #ffffff;
+  background: var(--glass-pill-bg);
+  border: 1.5px solid var(--glass-border);
+  box-shadow: var(--glass-highlight-top), var(--glass-inner-glow), 0 4px 14px -6px rgba(173, 102, 124, 0.25);
 }
 
 .btn-primary {
-  background-color: var(--accent);
+  background: var(--glass-accent-pill);
   color: #ffffff;
-  border: 1px solid transparent;
-  box-shadow: 0 4px 12px -4px rgba(217, 107, 138, 0.45);
-  transition: background-color 280ms var(--ease-ios), transform 260ms var(--ease-ios);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 6px 16px -6px rgba(217, 107, 138, 0.52);
+  transition: filter 260ms var(--ease-ios), box-shadow 260ms var(--ease-ios), transform 260ms var(--ease-ios);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--accent-hover);
+  filter: brightness(0.96);
 }
 
 .btn-primary:active:not(:disabled) {
@@ -119,20 +150,145 @@ body {
 }
 
 .btn-soft {
-  background-color: var(--surface-blush);
+  background: var(--glass-pill-bg);
   color: var(--ink);
-  border: 1.5px solid var(--border-lace);
+  border: 1.5px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 4px 10px -6px rgba(173, 102, 124, 0.16);
   transition: background-color 280ms var(--ease-ios), border-color 280ms var(--ease-ios),
     transform 260ms var(--ease-ios);
 }
 
 .btn-soft:hover:not(:disabled) {
-  background-color: #fde6ed;
-  border-color: #e9b9c8;
+  background: linear-gradient(180deg, rgba(255, 245, 248, 0.96) 0%, rgba(253, 230, 237, 0.88) 100%);
+  border-color: #e2b4c3;
 }
 
 .btn-soft:active:not(:disabled) {
   transform: scale(0.96);
+}
+
+/* —— 方案 A 液态玻璃公共表面 —— */
+.glass-header {
+  background: var(--glass-header-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-highlight-top), 0 8px 24px -16px rgba(140, 74, 96, 0.22);
+}
+
+.glass-dock {
+  background: var(--glass-dock-bg);
+  backdrop-filter: var(--glass-dock-blur);
+  -webkit-backdrop-filter: var(--glass-dock-blur);
+  border: 1.5px solid var(--glass-border);
+  box-shadow: var(--glass-highlight-top), var(--glass-highlight-rim), var(--glass-inner-glow), var(--glass-shadow-dock);
+}
+
+.glass-dock::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, transparent 46%);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.glass-dock-thumb {
+  background: var(--glass-active-pill);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(217, 107, 138, 0.16),
+    0 6px 14px -6px rgba(173, 102, 124, 0.28);
+}
+
+.glass-pill {
+  background: var(--glass-pill-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight-top), var(--glass-inner-glow), 0 4px 12px -8px rgba(173, 102, 124, 0.22);
+}
+
+.glass-accent-pill {
+  background: var(--glass-accent-pill);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52), 0 8px 18px -8px rgba(217, 107, 138, 0.58);
+}
+
+.glass-orb {
+  position: relative;
+  overflow: hidden;
+  background: var(--glass-orb-bg);
+  backdrop-filter: var(--glass-dock-blur);
+  -webkit-backdrop-filter: var(--glass-dock-blur);
+  border: 1.5px solid var(--glass-border-strong);
+  box-shadow: var(--glass-highlight-top), var(--glass-inner-glow), 0 12px 26px -8px rgba(140, 74, 96, 0.30);
+}
+
+.glass-orb-accent {
+  position: relative;
+  overflow: hidden;
+  background: var(--glass-accent-pill);
+  border: 1.5px solid rgba(255, 255, 255, 0.62);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.68),
+    inset 0 -2px 6px rgba(155, 45, 80, 0.22),
+    0 14px 30px -8px rgba(217, 107, 138, 0.58);
+}
+
+.glass-orb::after,
+.glass-orb-accent::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 12%;
+  right: 12%;
+  height: 40%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0) 100%);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.glass-sheet,
+.glass-dialog {
+  background: var(--glass-sheet-bg);
+  backdrop-filter: var(--glass-dock-blur);
+  -webkit-backdrop-filter: var(--glass-dock-blur);
+  box-shadow: var(--glass-highlight-top), 0 24px 48px -16px rgba(102, 54, 70, 0.30);
+}
+
+.glass-toast {
+  background: var(--glass-toast-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 26px -10px rgba(61, 36, 44, 0.48);
+}
+
+.glass-toast-error {
+  background: linear-gradient(180deg, rgba(184, 59, 94, 0.90) 0%, rgba(158, 46, 78, 0.86) 100%);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid rgba(255, 224, 232, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 26px -10px rgba(140, 32, 62, 0.48);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .glass-header,
+  .glass-dock,
+  .glass-orb,
+  .glass-sheet,
+  .glass-dialog,
+  .lace-card,
+  .dollhouse-card {
+    background: #fffdfb;
+  }
+  .glass-toast {
+    background: #3d242c;
+  }
+  .glass-toast-error {
+    background: #b83b5e;
+  }
 }
 
 .chip-press {

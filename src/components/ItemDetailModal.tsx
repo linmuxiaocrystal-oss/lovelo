@@ -211,7 +211,7 @@ export function ItemDetailModal({
       onClose={onClose}
       zIndexClass="z-50"
       backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
-      panelClassName="bg-white w-full sm:max-w-4xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative"
+      panelClassName="glass-sheet w-full sm:max-w-4xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/78 flex flex-col overflow-hidden relative"
       ariaLabel={item.name}
       disableBackdropClose
     >
@@ -220,7 +220,7 @@ export function ItemDetailModal({
           <CornerFlourishes />
           {/* Modal Header */}
           <div
-            className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+            className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
             onPointerDown={(e) => {
               if ((e.target as HTMLElement).closest('button')) return;
               dragControls.start(e);
@@ -543,7 +543,7 @@ export function ItemDetailModal({
             onClose={() => setPosterUrl(null)}
             zIndexClass="z-60"
             backdropClassName="bg-[#3D242C]/55 md:backdrop-blur-[2px]"
-            panelClassName="bg-white rounded-3xl border border-[var(--border-lace)] max-w-md w-full p-5 space-y-4 shadow-2xl"
+            panelClassName="glass-dialog rounded-3xl border border-[var(--glass-border)] max-w-md w-full p-5 space-y-4"
             ariaLabel="LOVELO 分享图鉴卡"
           >
             <div className="flex items-center justify-between">

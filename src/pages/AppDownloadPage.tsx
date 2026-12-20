@@ -20,7 +20,7 @@ export function AppDownloadPage() {
   return (
     <div className="min-h-dvh flex flex-col bg-[var(--bg-cream)] text-[var(--ink)]">
       <header className="sticky top-0 z-20">
-        <div className="bg-white/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+        <div className="glass-header pt-[env(safe-area-inset-top)]">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-4">
             <Link to="/" className="shrink-0">
               <CameoBrand />

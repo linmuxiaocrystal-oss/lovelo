@@ -528,14 +528,14 @@ export function CatalogPage() {
             onClose={() => setSelected(null)}
             zIndexClass="z-50"
             backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
-            panelClassName="bg-white w-full sm:max-w-lg max-h-[90dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden relative"
+            panelClassName="glass-sheet w-full sm:max-w-lg max-h-[90dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/78 flex flex-col overflow-hidden relative"
             ariaLabel={selected.name}
           >
             {(dragControls) => (
               <>
                 <CornerFlourishes />
                 <div
-                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
                   onPointerDown={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
                     dragControls.start(e);
@@ -708,14 +708,14 @@ export function CatalogPage() {
             onClose={() => setShowAdminModal(false)}
             zIndexClass="z-50"
             backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
-            panelClassName="bg-white w-full sm:max-w-lg max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden"
+            panelClassName="glass-sheet w-full sm:max-w-lg max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/78 flex flex-col overflow-hidden"
             ariaLabel={editingCat ? '编辑图鉴款式' : '新增公共图鉴款式'}
             disableBackdropClose
           >
             {(dragControls) => (
               <>
                 <div
-                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
                   onPointerDown={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
                     dragControls.start(e);
@@ -904,14 +904,14 @@ export function CatalogPage() {
             onClose={() => setShowCsvModal(false)}
             zIndexClass="z-50"
             backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
-            panelClassName="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden"
+            panelClassName="glass-sheet w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/78 overflow-hidden"
             ariaLabel="批量导入图鉴 CSV"
             disableBackdropClose
           >
             {(dragControls) => (
               <>
                 <div
-                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
                   onPointerDown={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
                     dragControls.start(e);
@@ -989,14 +989,14 @@ export function CatalogPage() {
             onClose={() => setShowLoliModal(false)}
             zIndexClass="z-50"
             backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
-            panelClassName="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl overflow-hidden"
+            panelClassName="glass-sheet w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/78 overflow-hidden"
             ariaLabel="导入官网 / 图鉴链接"
             disableBackdropClose
           >
             {(dragControls) => (
               <>
                 <div
-                  className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+                  className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
                   onPointerDown={(e) => {
                     if ((e.target as HTMLElement).closest('button')) return;
                     dragControls.start(e);

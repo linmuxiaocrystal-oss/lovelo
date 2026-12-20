@@ -105,7 +105,7 @@ export function Layout({
     <div className="min-h-dvh flex flex-col bg-[var(--bg-cream)] text-[var(--ink)]">
       {/* Desktop & Mobile Top Header */}
       <header className="sticky top-0 z-30">
-        <div className="bg-white/95 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+        <div className="glass-header pt-[env(safe-area-inset-top)]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
             <NavLink to="/" className="shrink-0 group transition-transform duration-200 hover:scale-[1.03]">
               <CameoBrand />
@@ -141,7 +141,7 @@ export function Layout({
                           <m.span
                             layoutId="desktop-nav-pill"
                             transition={IOS_SPRING_PILL}
-                            className="absolute inset-0 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]"
+                            className="absolute inset-0 rounded-full glass-dock-thumb"
                           />
                         )}
                         <span className="relative z-10">{item.label}</span>
@@ -176,7 +176,7 @@ export function Layout({
               {user && (
                 <NavLink
                   to="/me"
-                  className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-[var(--gold)] bg-[var(--surface-soft)] hover:bg-[var(--surface-blush)] transition-colors duration-150"
+                  className="glass-pill flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full hover:brightness-[0.98] transition-all duration-[260ms] ease-[var(--ease-ios)]"
                 >
                   {user.avatar_url ? (
                     <img
@@ -198,7 +198,7 @@ export function Layout({
 
         {/* Plan 2 Banner for iOS / WeChat & QQ / Desktop */}
         {showTopBanner && (
-          <div className="bg-[var(--surface-blush)] border-y border-[var(--border-lace)]">
+          <div className="bg-[rgba(255,242,245,0.78)] backdrop-blur-md border-y border-[var(--border-lace)]">
             <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-6 h-6 rounded-lg bg-white border border-[var(--gold)] text-[var(--accent)] flex items-center justify-center shrink-0">
@@ -231,7 +231,7 @@ export function Layout({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-12 overflow-x-clip">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-12 overflow-x-clip">
         <m.div
           key={location.pathname}
           initial={pageInitial}
@@ -247,13 +247,13 @@ export function Layout({
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         aria-label="回到顶部"
         title="回到顶部"
-        className={`fixed left-4 md:left-auto md:right-6 bottom-20 md:bottom-8 z-30 w-10 h-10 rounded-full bg-white/95 border border-[var(--gold)] text-[var(--accent-hover)] shadow-md flex items-center justify-center cursor-pointer transition-all duration-300 ease-[var(--ease-ios)] active:scale-92 ${
+        className={`glass-orb !fixed left-4 md:left-auto md:right-6 bottom-[5.75rem] md:bottom-8 z-30 w-10 h-10 rounded-full text-[var(--accent-hover)] flex items-center justify-center cursor-pointer transition-all duration-300 ease-[var(--ease-ios)] active:scale-92 ${
           showBackTop
             ? 'opacity-100 translate-y-0 scale-100'
             : 'opacity-0 translate-y-3 scale-90 pointer-events-none'
         }`}
       >
-        <ArrowUp className="w-4 h-4" />
+        <ArrowUp className="relative z-10 w-4 h-4" />
       </button>
 
       {/* Mobile Floating Add Button */}
@@ -261,19 +261,19 @@ export function Layout({
         <button
           type="button"
           onClick={handleAddClick}
-          className="md:hidden fixed right-4 bottom-20 z-30 btn-primary w-13 h-13 rounded-full shadow-lg ring-2 ring-[#FCE0E8] ring-offset-2 flex items-center justify-center cursor-pointer"
+          className="md:hidden glass-orb-accent !fixed right-4 bottom-[5.75rem] z-30 w-13 h-13 rounded-full text-white flex items-center justify-center cursor-pointer transition-transform duration-[260ms] ease-[var(--ease-ios)] active:scale-92"
           aria-label="记新裙子"
         >
-          <Plus className="w-6 h-6" />
+          <Plus className="relative z-10 w-6 h-6" />
         </button>
       )}
 
-      {/* Mobile Bottom 5-Tab Navigation */}
+      {/* Mobile Floating Liquid Glass 5-Tab Dock */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/96 backdrop-blur-md border-t-2 border-[var(--gold)]/70 pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed left-3 right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 rounded-[32px] glass-dock overflow-hidden"
         aria-label="移动端导航"
       >
-        <div className="grid grid-cols-5 h-15 px-1.5 items-center">
+        <div className="grid grid-cols-5 h-16 p-1.5 items-center relative">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
@@ -286,8 +286,8 @@ export function Layout({
                     isActive ||
                     (item.to === '/me' &&
                       (location.pathname.startsWith('/me') || location.pathname.startsWith('/settings')));
-                  return `nav-item-press relative flex flex-col items-center justify-center gap-0.5 py-1.5 mx-0.5 rounded-2xl text-xs font-medium ${
-                    active ? 'text-[var(--accent-hover)] font-semibold' : 'text-[var(--ink-muted)]'
+                  return `nav-item-press relative flex flex-col items-center justify-center gap-0.5 h-full rounded-[26px] text-[11px] font-medium ${
+                    active ? 'text-[var(--accent-hover)] font-bold' : 'text-[var(--ink-muted)]'
                   }`;
                 }}
               >
@@ -302,7 +302,7 @@ export function Layout({
                         <m.span
                           layoutId="mobile-nav-pill"
                           transition={IOS_SPRING_PILL}
-                          className="absolute inset-0 rounded-2xl bg-[var(--surface-blush)]"
+                          className="absolute inset-0 rounded-[26px] glass-dock-thumb"
                         />
                       )}
                       <Icon

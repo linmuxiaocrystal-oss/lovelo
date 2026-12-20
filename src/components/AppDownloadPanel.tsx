@@ -175,10 +175,10 @@ export function AppDownloadModal({
           onClose={onClose}
           zIndexClass="z-50"
           backdropClassName="bg-[#3D242C]/40 md:backdrop-blur-[2px]"
-          panelClassName="bg-white w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/85 shadow-2xl overflow-hidden"
+          panelClassName="glass-dialog w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/80 overflow-hidden"
           ariaLabel="获取 LOVELO App"
         >
-          <div className="bg-[var(--surface-soft)]">
+          <div className="bg-[rgba(255,246,248,0.78)]">
             <div className="px-5 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-[var(--accent)]" />

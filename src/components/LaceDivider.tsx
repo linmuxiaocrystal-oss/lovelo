@@ -6,7 +6,7 @@ export function LaceDivider({ className = '' }: { className?: string }) {
           <pattern id="lovelo-pearl-canopy" width="48" height="32" patternUnits="userSpaceOnUse">
             <path
               d="M0 0 H48 V9 Q36 25 24 9 Q12 25 0 9 Z"
-              fill="#FFFFFF"
+              fill="var(--glass-lace-fill, #FFFFFF)"
               stroke="#E4C0A2"
               strokeWidth="1.15"
             />

@@ -72,10 +72,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             className="fixed top-[max(4.5rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[90] pointer-events-none px-4 max-w-[92vw]"
           >
             <div
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold shadow-lg border ${
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold ${
                 toastState.tone === 'error'
-                  ? 'bg-[#B83B5E] text-white border-[#9E2E4E]'
-                  : 'bg-[#3D242C]/95 text-white border-[var(--gold)]/60'
+                  ? 'glass-toast-error text-white'
+                  : 'glass-toast text-white'
               }`}
             >
               {toastState.tone === 'success' && <CheckCircle2 className="w-4 h-4 text-[#F8B7C9] shrink-0" />}
@@ -94,7 +94,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             onClose={() => handleConfirmClose(false)}
             zIndexClass="z-[95]"
             backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
-            panelClassName="w-full max-w-xs bg-white border-2 border-[var(--gold)]/85 rounded-3xl p-6 text-center shadow-2xl space-y-4"
+            panelClassName="glass-dialog w-full max-w-xs border-2 border-[var(--gold)]/80 rounded-3xl p-6 text-center space-y-4"
             role="alertdialog"
             ariaLabel={confirmState.title}
           >

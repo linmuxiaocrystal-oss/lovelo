@@ -61,7 +61,7 @@ export function ItemQuickActionSheet({
       onClose={onClose}
       zIndexClass="z-50"
       backdropClassName="bg-[#3D242C]/38 md:backdrop-blur-[2px]"
-      panelClassName="w-full sm:max-w-sm bg-white border-t-2 sm:border-2 border-[var(--gold)]/85 rounded-t-[28px] sm:rounded-3xl p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl"
+      panelClassName="glass-sheet w-full sm:max-w-sm border-t-2 sm:border-2 border-[var(--gold)]/80 rounded-t-[28px] sm:rounded-3xl p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
       ariaLabel={`${item.name} 快捷操作`}
       disableDragDismiss={busy}
     >
@@ -130,7 +130,7 @@ export function ItemQuickActionSheet({
                       <m.span
                         layoutId="quick-status-pill"
                         transition={IOS_SPRING_PILL}
-                        className="absolute inset-0 rounded-full bg-[var(--accent)] shadow-xs"
+                        className="absolute inset-0 rounded-full glass-accent-pill"
                       />
                     )}
                     <span className="relative z-10">{st.short}</span>

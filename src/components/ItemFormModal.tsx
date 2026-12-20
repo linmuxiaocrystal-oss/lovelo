@@ -584,14 +584,14 @@ export function ItemFormModal({
       onClose={onClose}
       zIndexClass="z-50"
       backdropClassName="bg-[#3D242C]/35 md:backdrop-blur-[2px]"
-      panelClassName="bg-white w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/80 shadow-2xl flex flex-col overflow-hidden"
+      panelClassName="glass-sheet w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border-2 border-[var(--gold)]/78 flex flex-col overflow-hidden"
       ariaLabel={isEdit ? '编辑衣橱单品' : '记入新单品'}
       disableBackdropClose
     >
       {(dragControls) => (
         <>
           <div
-            className="bg-[var(--surface-soft)] touch-none sm:touch-auto shrink-0"
+            className="bg-[rgba(255,246,248,0.78)] touch-none sm:touch-auto shrink-0"
             onPointerDown={(e) => {
               if ((e.target as HTMLElement).closest('button')) return;
               dragControls.start(e);
@@ -619,7 +619,7 @@ export function ItemFormModal({
           <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
             {/* 4-mode segmented switcher */}
             {!isEdit && (
-              <div className="grid grid-cols-4 p-1 rounded-full bg-[var(--surface-blush)] border border-[var(--border-lace)]">
+              <div className="glass-pill grid grid-cols-4 p-1 rounded-full">
                 {(
                   [
                     ['manual', '手动录入'],
@@ -645,7 +645,7 @@ export function ItemFormModal({
                         <m.span
                           layoutId="item-form-mode-pill"
                           transition={IOS_SPRING_PILL}
-                          className="absolute inset-0 rounded-full bg-white shadow-xs"
+                          className="absolute inset-0 rounded-full glass-dock-thumb"
                         />
                       )}
                       <span className="relative z-10">{label}</span>

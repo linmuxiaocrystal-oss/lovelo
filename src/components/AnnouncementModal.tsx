@@ -63,13 +63,13 @@ export function AnnouncementModal() {
           key={current.id}
           zIndexClass="z-50"
           backdropClassName="bg-[#3D242C]/42 md:backdrop-blur-[2px]"
-          panelClassName="bg-white w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/90 shadow-2xl overflow-hidden relative"
+          panelClassName="glass-dialog w-full max-w-sm rounded-3xl border-2 border-[var(--gold)]/80 overflow-hidden relative"
           ariaLabel={current.title}
           disableBackdropClose
         >
           <CornerFlourishes />
 
-          <div className="bg-[var(--surface-blush)] px-6 pt-6 pb-4 text-center">
+          <div className="bg-[rgba(255,242,245,0.78)] px-6 pt-6 pb-4 text-center">
             <div className="w-11 h-11 rounded-2xl bg-white border border-[var(--gold)] mx-auto mb-2.5 flex items-center justify-center shadow-xs">
               <BowMark className="w-6 h-6" />
             </div>
