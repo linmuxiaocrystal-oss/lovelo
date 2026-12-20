@@ -10,7 +10,6 @@ import {
 } from 'react';
 import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { CelebrationOverlay } from '../components/MotionEffects';
-import { hapticSuccess } from '../lib/haptics';
 
 const REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
 const LEGACY_STORAGE_KEY = 'lovelo_motion_enabled';
@@ -71,7 +70,6 @@ export function MotionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const celebrate = useCallback(() => {
-    hapticSuccess();
     if (!motionOn) return;
     seqRef.current += 1;
     setCelebration({ id: seqRef.current });

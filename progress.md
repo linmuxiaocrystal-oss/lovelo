@@ -2,8 +2,7 @@
 
 > 更新时间：2026-12-20  
 > 当前分支：`main`（最新功能提交：`3c70ec3`）  
-> Service Worker 缓存版本：`lovelo-shell-v51`（待上线）  
-> Android 客户端版本：`v1.1.0`（本地打包 + 尾款系统通知 + 细腻震动）
+> Service Worker 缓存版本：`lovelo-shell-v50`（待上线）
 
 ---
 
@@ -14,7 +13,7 @@
 - **线上地址**：`https://ovochat.xyz/lovelo/`
 - **代码仓库**：`https://github.com/linmuxiaocrystal-oss/lovelo`
 - **健康检查**：`https://ovochat.xyz/lovelo/api/health`（当前返回 `200 OK`）
-- **当前线上状态**：`lovelo-shell-v51` 与 Android `v1.1.0` 构建完成待部署（上一版 `lovelo-shell-v50` 在线）
+- **当前线上状态**：`lovelo-shell-v50` 开发完成待部署（上一版 `lovelo-shell-v49` 在线）
 
 ---
 
@@ -43,10 +42,9 @@
 - **穿搭日记（Coord）**：勾选单品组合搭配、记录上身返图与场合，自动统计上身次数与单次穿着成本。
 - **全站图片点击放大预览（`ImageLightbox`）**：已覆盖所有上传预览（单品图集、AI 双图与结果主图、图鉴官图、穿搭返图、设置头像）及所有详情页（单品详情、穿搭卡片、公共图鉴详情多图切换）；支持点击放大/还原、放大后拖拽平移、未放大左右滑动切图及键盘快捷键。
 - **衣橱单品长按快捷菜单（`ItemQuickActionSheet` + `useLongPress`）**：移动端长按 `300ms`（滑动超过 `10px` 自动取消防误触）或电脑端右键弹出奶油樱花粉底部抽屉；支持预约款一键「已补尾款 → 转已拥有」、状态秒切、私密切换、放大看图、编辑、查看详情与删除。
-- **UI 与手感全套优化（iOS 丝滑阻尼动效 `v47` + 方案 A 樱花水釉液态玻璃 `v48`–`v50` + 安卓原生增强 `v1.1.0` / `v51`）**：
+- **UI 与手感全套优化（iOS 丝滑阻尼动效 `v47` + 方案 A 樱花水釉液态玻璃 `v48`）**：
   - 动效（`v47`）：引入 `motion`（`<LazyMotion features={domMax}>` + `<MotionConfig reducedMotion="user">`）与统一参数 `src/lib/motion.ts`（`[0.32, 0.72, 0, 1]` 曲线、`240–420ms` 舒展节奏与临界阻尼弹簧）；全站弹窗/抽屉/Toast/`ImageLightbox` 补齐 `AnimatePresence` 真实退场与移动端下滑关闭手势；区分一级 Tab 轻浮与二级页 push/pop 横向推进；`ImageLightbox` 支持方向性切图与阻尼缩放；卡片按压过渡舒展并收敛 `.card-stagger` 位移。
   - 质感（`v48`–`v50`）：在不改变既有奶油波点底纹、珍珠蕾丝、香槟金四角与 `LOVELO` 字标的前提下，落地「方案 A · 樱花水釉液态玻璃」全域糖霜琉璃 Token 体系（`--glass-*`）；顶部栏与 `LaceDivider` 半透明融合；移动端底部 5-Tab 升级为 **iOS 悬浮液态胶囊 Dock**（液态水滴选中滑块），「回到顶部」保留柔和玻璃圆球；`v49` 将全站胶囊与按钮配色调回原版纯净樱花粉 `#d96b8a` 与蕾丝粉边 `#f2d7df`；`v50` 还原右下角「+」按钮为原版纯色均匀樱花粉，并移除移动端抽屉/弹窗本体的全屏实时 `backdrop-filter`（仅桌面端保留）叠加 GPU 合成提示、`decoding="async"` 与详情回填错峰，彻底消除移动端弹窗滑入的 60Hz 掉帧感。
-  - 安卓原生增强（App `v1.1.0` / Web `v51`）：安装 `@capacitor/local-notifications` 与 `@capacitor/haptics`；预约款尾款到期自动排程本地系统通知（提前 3 天 / 前 1 天 / 当天 `09:30`，点击直达 `/ledger`），App「设置」页新增提醒开关、排程计数与测试通知按钮；接入细腻原生震动反馈（点赞 `Light`、长按卡片 `Medium`、补尾款成功 `Success`）；移除 `capacitor.config.ts` 远程 `server.url`，改为双模式构建将前端独立打包至 `dist/android-web` 随 APK 本地秒开，并补齐服务端精确 CORS 白名单、图片 `cross-origin` CORP 与 `Authorization: Bearer` 原生会话支持（网页端维持纯 `httpOnly` Cookie）。
 - **浪漫动效（无设置开关）**：衣橱 / 公共图鉴 / 穿搭 / 亲友衣橱卡片错落入场、点赞成功时爱心与星屑迸发、补尾款成功时庆祝彩带与横幅、AI 识图加载时的魔法棒与单条百分比进度条。不含飘落花瓣，系统开启「减少动态效果」时自动暂停。
 - **单品与图鉴列表分页**：`GET /api/items` 与 `GET /api/catalog` 支持可选 `page`、`pageSize` 分页返回；衣橱页首屏 30 件按需「加载更多」，公共图鉴页接入服务端分页（每次 24 款）。
 

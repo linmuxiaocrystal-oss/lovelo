@@ -6,12 +6,10 @@ import {
   createSession,
   deleteAllUserSessions,
   deleteSession,
-  extractSessionToken,
   formatUserSelf,
   generateFriendCode,
   generateShareSlug,
   hashPassword,
-  isNativeTokenClient,
   makeAuthMiddleware,
   setSessionCookie,
   verifyPassword,
@@ -318,11 +316,7 @@ export function createAuthRouter(db: Db, basePath: string) {
       const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as unknown as UserRow;
       const token = createSession(db, user.id);
       setSessionCookie(res, req, token, basePath);
-      const body: Record<string, unknown> = { user: formatUserSelf(user) };
-      if (isNativeTokenClient(req)) {
-        body.sessionToken = token;
-      }
-      res.status(201).json(body);
+      res.status(201).json({ user: formatUserSelf(user) });
     } catch (err) {
       db.exec('ROLLBACK');
       throw err;
@@ -357,15 +351,11 @@ export function createAuthRouter(db: Db, basePath: string) {
 
     const token = createSession(db, user.id);
     setSessionCookie(res, req, token, basePath);
-    const body: Record<string, unknown> = { user: formatUserSelf(user) };
-    if (isNativeTokenClient(req)) {
-      body.sessionToken = token;
-    }
-    res.json(body);
+    res.json({ user: formatUserSelf(user) });
   });
 
   router.post('/auth/logout', (req: AuthedRequest, res) => {
-    const token = extractSessionToken(req);
+    const token = req.cookies?.lovelo_session;
     if (typeof token === 'string' && token) {
       deleteSession(db, token);
     }

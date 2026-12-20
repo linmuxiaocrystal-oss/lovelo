@@ -6,7 +6,6 @@ import { useMotion } from '../context/MotionContext';
 import { api, type StatsSummary } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import { CATEGORY_SHORT_MAP, COLOR_HEX_MAP } from '../lib/constants';
-import { syncBalanceDueNotifications } from '../lib/nativeNotifications';
 
 const CHART_COLORS = ['#D96B8A', '#E8A2B8', '#E4C0A2', '#9A6FD1', '#7EB5D6', '#8FC9B2', '#C98A3E', '#B79DA5'];
 
@@ -21,7 +20,6 @@ export function LedgerPage() {
     try {
       const res = await api.getStats();
       setStats(res);
-      void syncBalanceDueNotifications(res.dueReminders);
     } finally {
       setLoading(false);
     }

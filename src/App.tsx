@@ -6,7 +6,6 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { MotionProvider } from './context/MotionContext';
 import { BASE_PATH, PENDING_INVITE_STORAGE_KEY } from './lib/config';
 import { initNativeShell, minimizeNativeApp } from './lib/native';
-import { registerNotificationTapHandler } from './lib/nativeNotifications';
 import { AuthPage } from './pages/AuthPage';
 import { WardrobePage } from './pages/WardrobePage';
 
@@ -129,20 +128,13 @@ function NativeBridge() {
   const location = useLocation();
 
   useEffect(() => {
-    const cleanupShell = initNativeShell(() => {
+    return initNativeShell(() => {
       if (location.pathname !== '/' && location.pathname !== '/auth') {
         navigate(-1);
       } else {
         minimizeNativeApp();
       }
     });
-    const cleanupNotify = registerNotificationTapHandler((route) => {
-      navigate(route);
-    });
-    return () => {
-      cleanupShell();
-      cleanupNotify();
-    };
   }, [location.pathname, navigate]);
 
   return null;

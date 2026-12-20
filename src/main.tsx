@@ -2,15 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './index.css';
-import { BASE_PATH, IS_LOCAL_NATIVE_BUNDLE } from './lib/config';
-import { isNativeApp } from './lib/native';
+import { BASE_PATH } from './lib/config';
 
-if (
-  'serviceWorker' in navigator &&
-  import.meta.env.PROD &&
-  !isNativeApp() &&
-  !IS_LOCAL_NATIVE_BUNDLE
-) {
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     const scope = `${BASE_PATH}/`;
     navigator.serviceWorker.register(`${BASE_PATH}/sw.js`, { scope }).catch(() => {});

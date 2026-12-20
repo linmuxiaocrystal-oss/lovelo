@@ -22,12 +22,6 @@ export interface CreateAppOptions {
   clientDistDir?: string;
 }
 
-const ALLOWED_NATIVE_ORIGINS = new Set([
-  'https://localhost',
-  'http://localhost',
-  'capacitor://localhost',
-]);
-
 export function createApp({ db, uploadsDir, basePath, clientDistDir }: CreateAppOptions) {
   const app = express();
   app.set('trust proxy', 1);
@@ -35,27 +29,9 @@ export function createApp({ db, uploadsDir, basePath, clientDistDir }: CreateApp
   app.use(
     helmet({
       contentSecurityPolicy: false,
-      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      crossOriginResourcePolicy: { policy: 'same-origin' },
     }),
   );
-
-  // Exact-origin CORS whitelist for Capacitor local APK bundles
-  app.use((req, res, next) => {
-    const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
-    if (origin && ALLOWED_NATIVE_ORIGINS.has(origin.toLowerCase())) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Credentials', 'true');
-      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Lovelo-Client');
-      if (req.method === 'OPTIONS') {
-        res.status(204).end();
-        return;
-      }
-    }
-    next();
-  });
-
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
 

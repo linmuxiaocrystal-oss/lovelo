@@ -1,38 +1,4 @@
-import { apiUrl, IS_LOCAL_NATIVE_BUNDLE } from './config';
-
-const NATIVE_SESSION_TOKEN_KEY = 'lovelo_native_session_token';
-
-function isNativeApiMode(): boolean {
-  if (IS_LOCAL_NATIVE_BUNDLE) return true;
-  if (typeof window === 'undefined') return false;
-  const origin = window.location.origin;
-  return origin === 'https://localhost' || origin === 'http://localhost' || origin.startsWith('capacitor://');
-}
-
-function readNativeToken(): string {
-  try {
-    return window.localStorage.getItem(NATIVE_SESSION_TOKEN_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-
-function saveNativeToken(token?: string): void {
-  if (!token) return;
-  try {
-    window.localStorage.setItem(NATIVE_SESSION_TOKEN_KEY, token);
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function clearNativeToken(): void {
-  try {
-    window.localStorage.removeItem(NATIVE_SESSION_TOKEN_KEY);
-  } catch {
-    // ignore storage errors
-  }
-}
+import { apiUrl } from './config';
 
 export interface UserSelf {
   id: number;
@@ -409,14 +375,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!(init?.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const nativeMode = isNativeApiMode();
-  if (nativeMode) {
-    headers.set('X-Lovelo-Client', 'native');
-    const token = readNativeToken();
-    if (token && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
-  }
   const res = await fetch(apiUrl(path), {
     ...init,
     headers,
@@ -424,9 +382,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (nativeMode && res.status === 401 && path.startsWith('/auth/me')) {
-      clearNativeToken();
-    }
     throw new ApiError(
       typeof data?.error === 'string' ? data.error : '请求失败，请稍后再试',
       res.status,
@@ -438,28 +393,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   me: () => request<{ user: UserSelf }>('/auth/me'),
-  login: async (username: string, password: string) => {
-    const res = await request<{ user: UserSelf; sessionToken?: string }>('/auth/login', {
+  login: (username: string, password: string) =>
+    request<{ user: UserSelf }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
-    });
-    if (res.sessionToken) saveNativeToken(res.sessionToken);
-    return { user: res.user };
-  },
-  register: async (payload: {
+    }),
+  register: (payload: {
     username: string;
     password: string;
     nickname: string;
     email?: string;
     inviteCode?: string;
-  }) => {
-    const res = await request<{ user: UserSelf; sessionToken?: string }>('/auth/register', {
+  }) =>
+    request<{ user: UserSelf }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
-    });
-    if (res.sessionToken) saveNativeToken(res.sessionToken);
-    return { user: res.user };
-  },
+    }),
   getRecoveryStatus: () => request<{ emailResetEnabled: boolean }>('/auth/recovery-status'),
   sendEmailBindCode: (email: string) =>
     request<{ ok: boolean; message: string }>('/auth/email/send-code', {
@@ -525,13 +474,7 @@ export const api = {
     }),
   getRegisterPromo: () =>
     request<{ active: boolean; bonus_bows: number; ends_at: string }>('/auth/promo'),
-  logout: async () => {
-    try {
-      return await request<{ ok: boolean }>('/auth/logout', { method: 'POST' });
-    } finally {
-      clearNativeToken();
-    }
-  },
+  logout: () => request<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
   updateProfile: (payload: Record<string, unknown>) =>
     request<{ user: UserSelf }>('/auth/profile', {
       method: 'PATCH',
