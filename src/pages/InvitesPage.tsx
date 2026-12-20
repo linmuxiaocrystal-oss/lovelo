@@ -6,7 +6,7 @@ import { CornerFlourishes } from '../components/DollhouseDecor';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { api, type BowTransaction, type InviteCodeRow } from '../lib/api';
-import { BASE_PATH } from '../lib/config';
+import { publicInviteLink } from '../lib/config';
 
 const REASON_LABELS: Record<string, string> = {
   invite_reward: '邀请好友奖励',
@@ -35,6 +35,7 @@ export function InvitesPage() {
   const [newCode, setNewCode] = useState('');
   const [maxUses, setMaxUses] = useState('10');
   const [note, setNote] = useState('');
+  const [createdInvite, setCreatedInvite] = useState<InviteCodeRow | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -77,9 +78,10 @@ export function InvitesPage() {
         note: note.trim(),
       });
       setInvites((prev) => [res.invite, ...prev]);
+      setCreatedInvite(res.invite);
       setNewCode('');
       setNote('');
-      setNotice(`已生成邀请码：${res.invite.code}`);
+      setNotice(`已生成邀请码与专属链接：${res.invite.code}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : '生成邀请码失败');
     }
@@ -105,10 +107,7 @@ export function InvitesPage() {
     }
   };
 
-  const inviteUrlFor = (code: string) => {
-    if (typeof window === 'undefined') return `${BASE_PATH}/auth?invite=${code}`;
-    return `${window.location.origin}${BASE_PATH}/auth?invite=${encodeURIComponent(code)}`;
-  };
+  const inviteUrlFor = (code: string) => publicInviteLink(code);
 
   return (
     <Layout>
@@ -190,10 +189,58 @@ export function InvitesPage() {
               className="btn-primary inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-sm font-semibold cursor-pointer"
             >
               <KeyRound className="w-4 h-4" />
-              生成邀请码
+              生成邀请码与链接
             </button>
           </div>
         </form>
+
+        {createdInvite && (
+          <section className="dollhouse-card p-5 sm:p-6 bg-[var(--surface-blush)] space-y-3">
+            <CornerFlourishes />
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm font-bold text-[var(--accent-hover)]">专属邀请链接已生成</div>
+              <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-white border border-[var(--border-lace)] text-[var(--ink)]">
+                {createdInvite.code}
+              </span>
+            </div>
+            <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[var(--border-lace)] text-xs font-mono text-[var(--ink)] break-all select-all">
+              {inviteUrlFor(createdInvite.code)}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-[var(--ink-muted)]">
+                好友点击链接注册，将自动使用此邀请码
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => copyText(`created-code:${createdInvite.code}`, createdInvite.code)}
+                  className="btn-soft px-3.5 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {copiedKey === `created-code:${createdInvite.code}` ? (
+                    <Check className="w-3.5 h-3.5 text-[#4F8B6D]" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  {copiedKey === `created-code:${createdInvite.code}` ? '已复制码' : '复制邀请码'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyText(`created-link:${createdInvite.code}`, inviteUrlFor(createdInvite.code))
+                  }
+                  className="btn-primary px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {copiedKey === `created-link:${createdInvite.code}` ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <Link2 className="w-3.5 h-3.5" />
+                  )}
+                  {copiedKey === `created-link:${createdInvite.code}` ? '已复制链接' : '复制邀请链接'}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Invites List */}
         <section className="lace-card p-5 space-y-3">
@@ -270,6 +317,11 @@ export function InvitesPage() {
                         {isAdmin && scope === 'all' && inv.creator_nickname ? ` · 创建者 ${inv.creator_nickname}` : ''}
                         {inv.note ? ` · ${inv.note}` : ''}
                       </div>
+                      {inv.is_active === 1 && (
+                        <div className="text-[11px] font-mono text-[var(--ink-muted)]/85 mt-0.5 truncate max-w-full select-all">
+                          {inviteUrlFor(inv.code)}
+                        </div>
+                      )}
                     </div>
 
                     <button

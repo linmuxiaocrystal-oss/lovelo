@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AnnouncementModal } from './components/AnnouncementModal';
 import { FeedbackProvider } from './components/FeedbackProvider';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { MotionProvider } from './context/MotionContext';
-import { BASE_PATH } from './lib/config';
+import { BASE_PATH, PENDING_INVITE_STORAGE_KEY } from './lib/config';
 import { initNativeShell, minimizeNativeApp } from './lib/native';
 import { AiSettingsAdminPage } from './pages/AiSettingsAdminPage';
 import { AnnouncementsAdminPage } from './pages/AnnouncementsAdminPage';
@@ -27,6 +27,7 @@ import { WardrobePage } from './pages/WardrobePage';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) {
     return (
       <div className="min-h-dvh bg-[var(--bg-cream)] flex items-center justify-center text-sm text-[var(--ink-muted)]">
@@ -35,9 +36,41 @@ function RequireAuth({ children }: { children: ReactNode }) {
     );
   }
   if (!user) {
+    const params = new URLSearchParams(location.search);
+    const inv = (params.get('invite') || '').trim().toUpperCase();
+    if (inv) {
+      try {
+        sessionStorage.setItem(PENDING_INVITE_STORAGE_KEY, inv);
+      } catch {
+        // ignore storage errors
+      }
+      return <Navigate to={`/auth?invite=${encodeURIComponent(inv)}`} replace />;
+    }
     return <Navigate to="/auth" replace />;
   }
   return <>{children}</>;
+}
+
+function InviteRedirect() {
+  const { code = '' } = useParams();
+  const { user, loading } = useAuth();
+  const clean = code.trim().toUpperCase();
+  useEffect(() => {
+    if (!clean) return;
+    try {
+      sessionStorage.setItem(PENDING_INVITE_STORAGE_KEY, clean);
+    } catch {
+      // ignore storage errors
+    }
+  }, [clean]);
+  if (loading) return null;
+  if (user) return <Navigate to="/" replace />;
+  return (
+    <Navigate
+      to={clean ? `/auth?invite=${encodeURIComponent(clean)}` : '/auth'}
+      replace
+    />
+  );
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
@@ -81,6 +114,7 @@ export function App() {
               </GuestOnly>
             }
           />
+          <Route path="/invite/:code" element={<InviteRedirect />} />
           <Route path="/share/:slug" element={<PublicSharePage />} />
           <Route path="/download" element={<AppDownloadPage />} />
           <Route

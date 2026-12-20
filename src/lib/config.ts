@@ -19,7 +19,29 @@ export function assetUrl(path: string): string {
   return `${BASE_PATH}${clean}`;
 }
 
+export const PENDING_INVITE_STORAGE_KEY = 'lovelo_pending_invite';
+
+export function publicOrigin(): string {
+  if (typeof window !== 'undefined') {
+    const { protocol, hostname, origin } = window.location;
+    const isHttp = protocol === 'http:' || protocol === 'https:';
+    const isLocalOrNative =
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname.endsWith('.local') ||
+      origin.startsWith('capacitor://');
+    if (isHttp && !isLocalOrNative) {
+      return origin;
+    }
+  }
+  return 'https://ovochat.xyz';
+}
+
 export function publicShareLink(slug: string): string {
-  if (typeof window === 'undefined') return `${BASE_PATH}/share/${slug}`;
-  return `${window.location.origin}${BASE_PATH}/share/${slug}`;
+  return `${publicOrigin()}${BASE_PATH}/share/${slug}`;
+}
+
+export function publicInviteLink(code: string): string {
+  const clean = code.trim().toUpperCase();
+  return `${publicOrigin()}${BASE_PATH}/auth?invite=${encodeURIComponent(clean)}`;
 }

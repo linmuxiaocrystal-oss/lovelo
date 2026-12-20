@@ -5,20 +5,45 @@ import { CameoBrand, CornerFlourishes, PearlDivider } from '../components/Dollho
 import { LaceDivider } from '../components/LaceDivider';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { PENDING_INVITE_STORAGE_KEY } from '../lib/config';
+
+function readStoredInvite(): string {
+  try {
+    return (sessionStorage.getItem(PENDING_INVITE_STORAGE_KEY) || '').trim().toUpperCase();
+  } catch {
+    return '';
+  }
+}
 
 export function AuthPage() {
   const { setUser } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const initialInvite = (searchParams.get('invite') || '').trim().toUpperCase();
+  const urlInvite = (searchParams.get('invite') || '').trim().toUpperCase();
+  const initialInvite = urlInvite || readStoredInvite();
   const [mode, setMode] = useState<'login' | 'register'>(() => (initialInvite ? 'register' : 'login'));
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
   const [inviteCode, setInviteCode] = useState(initialInvite);
+  const [inviteFromLink, setInviteFromLink] = useState(Boolean(initialInvite));
+  const [editingInvite, setEditingInvite] = useState(false);
   const [promo, setPromo] = useState<{ active: boolean; bonus_bows: number; ends_at: string } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!urlInvite) return;
+    try {
+      sessionStorage.setItem(PENDING_INVITE_STORAGE_KEY, urlInvite);
+    } catch {
+      // ignore storage errors
+    }
+    setInviteCode(urlInvite);
+    setInviteFromLink(true);
+    setEditingInvite(false);
+    setMode('register');
+  }, [urlInvite]);
 
   useEffect(() => {
     api
@@ -49,6 +74,11 @@ export function AuthPage() {
           nickname: nickname.trim(),
           inviteCode: inviteCode.trim(),
         });
+        try {
+          sessionStorage.removeItem(PENDING_INVITE_STORAGE_KEY);
+        } catch {
+          // ignore storage errors
+        }
         setUser(res.user);
       }
       navigate('/', { replace: true });
@@ -157,16 +187,33 @@ export function AuthPage() {
             </div>
 
             {mode === 'register' && (
-              <div>
-                <label className="block text-sm font-semibold mb-1">邀请码（选填）</label>
-                <input
-                  type="text"
-                  value={inviteCode}
-                  onChange={(e) => setInviteCode(e.target.value)}
-                  placeholder="填好友邀请码可得 2 个蝴蝶结"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm uppercase"
-                />
-              </div>
+              inviteFromLink && inviteCode.trim() && !editingInvite ? (
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--surface-blush)] border border-[var(--border-lace)] text-xs text-[var(--accent-hover)]">
+                  <div className="min-w-0 leading-relaxed">
+                    已自动绑定好友邀请码{' '}
+                    <span className="font-mono font-bold">{inviteCode.trim().toUpperCase()}</span>
+                    （注册赠 +2 蝴蝶结并自动互加亲友）
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingInvite(true)}
+                    className="shrink-0 px-2 py-0.5 rounded-full bg-white border border-[var(--border-lace)] text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    修改
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-sm font-semibold mb-1">邀请码（选填）</label>
+                  <input
+                    type="text"
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value)}
+                    placeholder="填好友邀请码可得 2 个蝴蝶结"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-lace)] focus:outline-none focus:border-[var(--accent)] text-sm uppercase"
+                  />
+                </div>
+              )
             )}
 
             <PearlDivider />
