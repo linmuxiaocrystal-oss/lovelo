@@ -13,7 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { IcpFooter } from './IcpFooter';
 import { assetUrl } from '../lib/config';
 import {
   APP_VERSION,
@@ -231,7 +230,6 @@ export function Layout({
         <div key={location.pathname} className={transitionClass}>
           {children}
         </div>
-        <IcpFooter className="mt-10" />
       </main>
 
       {/* Back To Top Floating Button */}

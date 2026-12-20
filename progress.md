@@ -2,7 +2,7 @@
 
 > 更新时间：2026-12-20  
 > 当前分支：`main`（最新功能提交：`3c70ec3`）  
-> Service Worker 缓存版本：`lovelo-shell-v44`（已上线）
+> Service Worker 缓存版本：`lovelo-shell-v45`（已上线）
 
 ---
 
@@ -13,7 +13,7 @@
 - **线上地址**：`https://ovochat.xyz/lovelo/`
 - **代码仓库**：`https://github.com/linmuxiaocrystal-oss/lovelo`
 - **健康检查**：`https://ovochat.xyz/lovelo/api/health`（当前返回 `200 OK`）
-- **当前线上状态**：`lovelo-shell-v44` 已部署，PM2 `lovelo` 状态 `online`（2026-12-20 更新）
+- **当前线上状态**：`lovelo-shell-v45` 已部署，PM2 `lovelo` 状态 `online`（2026-12-20 更新）
 
 ---
 

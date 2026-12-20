@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppDownloadPanel } from '../components/AppDownloadPanel';
 import { CameoBrand, CornerFlourishes } from '../components/DollhouseDecor';
-import { IcpFooter } from '../components/IcpFooter';
 import { LaceDivider } from '../components/LaceDivider';
 import { useAuth } from '../context/AuthContext';
 import { assetUrl } from '../lib/config';
@@ -77,7 +76,6 @@ export function AppDownloadPage() {
           ))}
         </div>
       </main>
-      <IcpFooter className="pt-6 pb-4" />
     </div>
   );
 }

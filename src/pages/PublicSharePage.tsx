@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { CameoBrand, CornerFlourishes } from '../components/DollhouseDecor';
-import { IcpFooter } from '../components/IcpFooter';
 import { ItemDetailModal } from '../components/ItemDetailModal';
 import { LaceDivider } from '../components/LaceDivider';
 import { MobileColsToggle } from '../components/MobileColsToggle';
@@ -187,7 +186,6 @@ export function PublicSharePage() {
           </>
         )}
       </main>
-      <IcpFooter className="pt-6 pb-4" />
 
       {selectedItem && owner && (
         <ItemDetailModal

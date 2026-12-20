@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BowMark } from '../components/BowMark';
 import { CameoBrand, CornerFlourishes, PearlDivider } from '../components/DollhouseDecor';
-import { IcpFooter } from '../components/IcpFooter';
 import { LaceDivider } from '../components/LaceDivider';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -443,7 +442,6 @@ export function AuthPage() {
           )}
         </div>
       </div>
-      <IcpFooter className="mt-6" />
     </div>
   );
 }
