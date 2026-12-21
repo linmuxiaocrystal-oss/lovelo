@@ -1,21 +1,27 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
-import { Calendar, ImagePlus, Lock, Plus, Trash2, X } from 'lucide-react';
+import { Calendar, Heart, ImagePlus, Lock, MessageCircleHeart, Plus, Trash2, X } from 'lucide-react';
+import { CoordDetailModal } from '../components/CoordDetailModal';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { useFeedback } from '../components/FeedbackProvider';
 import { ImageLightbox } from '../components/ImageLightbox';
 import { Layout } from '../components/Layout';
 import { MotionSheetModal } from '../components/MotionOverlay';
+import { useAuth } from '../context/AuthContext';
 import { api, type CoordEntry, type WardrobeItem } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import { compressImageFile } from '../lib/imageCompress';
 
 export function CoordsPage() {
+  const { user } = useAuth();
   const { toast, confirm } = useFeedback();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [coords, setCoords] = useState<CoordEntry[]>([]);
   const [wardrobeItems, setWardrobeItems] = useState<WardrobeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [selectedCoord, setSelectedCoord] = useState<CoordEntry | null>(null);
 
   // Form states
   const [title, setTitle] = useState('');
@@ -44,6 +50,31 @@ export function CoordsPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    const rawCoord = searchParams.get('coord');
+    if (!rawCoord || loading || coords.length === 0) return;
+    const targetId = Number(rawCoord);
+    if (!Number.isInteger(targetId)) return;
+    const found = coords.find((c) => c.id === targetId);
+    if (found) {
+      setSelectedCoord(found);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('coord');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, loading, coords]);
+
+  const handleToggleLike = async (coord: CoordEntry) => {
+    try {
+      const res = await api.toggleCoordLike(coord.id);
+      const updated = { ...coord, liked_by_me: res.liked, like_count: res.like_count };
+      setCoords((prev) => prev.map((c) => (c.id === coord.id ? updated : c)));
+      if (selectedCoord?.id === coord.id) setSelectedCoord(updated);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '操作失败', 'error');
+    }
+  };
 
   const toggleItem = (id: number) => {
     setSelectedItemIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -169,7 +200,10 @@ export function CoordsPage() {
                     >
                       <img src={assetUrl(cover)} alt={coord.title} className="w-full h-full object-cover" />
                     </button>
-                    <div className="sm:col-span-3 p-4 sm:p-5 flex flex-col justify-between gap-3">
+                    <div
+                      onClick={() => setSelectedCoord(coord)}
+                      className="sm:col-span-3 p-4 sm:p-5 flex flex-col justify-between gap-3 cursor-pointer"
+                    >
                       <div>
                         <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
                           <span className="inline-flex items-center gap-1 tabular-nums">
@@ -180,7 +214,10 @@ export function CoordsPage() {
                             {coord.is_private && <Lock className="w-3.5 h-3.5" />}
                             <button
                               type="button"
-                              onClick={() => handleDelete(coord.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDelete(coord.id);
+                              }}
                               className="text-[var(--ink-muted)] hover:text-[#B83B5E] cursor-pointer"
                               aria-label="删除穿搭"
                             >
@@ -199,28 +236,61 @@ export function CoordsPage() {
                         )}
                       </div>
 
-                      {coord.items.length > 0 && (
-                        <div className="pt-3 border-t border-[#F7E7EC]">
-                          <div className="text-xs text-[var(--ink-muted)] mb-2">
-                            搭配单品（{coord.items.length}）
+                      <div className="space-y-3">
+                        {coord.items.length > 0 && (
+                          <div className="pt-3 border-t border-[#F7E7EC]">
+                            <div className="text-xs text-[var(--ink-muted)] mb-2">
+                              搭配单品（{coord.items.length}）
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {coord.items.map((it) => (
+                                <div
+                                  key={it.id}
+                                  className="flex items-center gap-1.5 pr-2.5 py-0.5 pl-0.5 rounded-full bg-[var(--surface-soft)] border border-[var(--border-lace)] text-xs"
+                                >
+                                  <img
+                                    src={assetUrl(it.thumbnail || '/demo-assets/strawberry-jsk.svg')}
+                                    alt=""
+                                    className="w-5 h-5 rounded-full object-cover"
+                                  />
+                                  <span className="max-w-[110px] truncate">{it.name}</span>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                          <div className="flex flex-wrap gap-2">
-                            {coord.items.map((it) => (
-                              <div
-                                key={it.id}
-                                className="flex items-center gap-1.5 pr-2.5 py-0.5 pl-0.5 rounded-full bg-[var(--surface-soft)] border border-[var(--border-lace)] text-xs"
-                              >
-                                <img
-                                  src={assetUrl(it.thumbnail || '/demo-assets/strawberry-jsk.svg')}
-                                  alt=""
-                                  className="w-5 h-5 rounded-full object-cover"
-                                />
-                                <span className="max-w-[110px] truncate">{it.name}</span>
-                              </div>
-                            ))}
-                          </div>
+                        )}
+
+                        <div className="pt-2 border-t border-dotted border-[var(--gold)]/60 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleLike(coord);
+                            }}
+                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                              coord.liked_by_me
+                                ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                                : 'bg-[var(--surface-soft)] text-[var(--ink-muted)] border-[var(--border-lace)] hover:bg-[var(--surface-blush)]'
+                            }`}
+                          >
+                            <Heart className={`w-3.5 h-3.5 ${coord.liked_by_me ? 'fill-current' : ''}`} />
+                            <span className="tabular-nums">{coord.like_count ?? 0}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedCoord(coord);
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-white/90 border border-[var(--border-lace)] text-[var(--accent-hover)] hover:bg-[var(--surface-blush)] cursor-pointer transition-colors"
+                          >
+                            <MessageCircleHeart className="w-3.5 h-3.5" />
+                            <span>留言 / 回复</span>
+                            <span className="tabular-nums">({coord.comment_count ?? 0})</span>
+                          </button>
                         </div>
-                      )}
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -409,6 +479,24 @@ export function CoordsPage() {
               </>
             )}
           </MotionSheetModal>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {selectedCoord && (
+          <CoordDetailModal
+            coord={selectedCoord}
+            ownerNickname={user?.nickname || '我'}
+            onClose={() => setSelectedCoord(null)}
+            onUpdated={(updated) => {
+              setSelectedCoord(updated);
+              setCoords((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+            }}
+            onDeleted={(coordId) => {
+              setCoords((prev) => prev.filter((c) => c.id !== coordId));
+              setSelectedCoord(null);
+            }}
+          />
         )}
       </AnimatePresence>
 

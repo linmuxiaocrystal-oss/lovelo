@@ -13,7 +13,9 @@ export type SocialNotificationKind =
   | 'guestbook_new'
   | 'guestbook_reply'
   | 'item_comment'
-  | 'item_comment_reply';
+  | 'item_comment_reply'
+  | 'coord_comment'
+  | 'coord_comment_reply';
 
 export interface CreateSocialNotificationParams {
   recipientId: number;
@@ -24,6 +26,8 @@ export interface CreateSocialNotificationParams {
   guestbookRootId?: number | null;
   itemId?: number | null;
   itemCommentId?: number | null;
+  coordId?: number | null;
+  coordCommentId?: number | null;
   isPrivate?: boolean;
   preview: string;
   createdAt?: string;
@@ -39,8 +43,9 @@ export function createSocialNotification(db: Db, params: CreateSocialNotificatio
     `INSERT INTO social_notifications (
       recipient_id, actor_id, kind, target_owner_id,
       guestbook_id, guestbook_root_id, item_id, item_comment_id,
+      coord_id, coord_comment_id,
       is_private, preview, is_read, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
   ).run(
     params.recipientId,
     params.actorId,
@@ -50,6 +55,8 @@ export function createSocialNotification(db: Db, params: CreateSocialNotificatio
     params.guestbookRootId ?? null,
     params.itemId ?? null,
     params.itemCommentId ?? null,
+    params.coordId ?? null,
+    params.coordCommentId ?? null,
     params.isPrivate ? 1 : 0,
     preview,
     createdAt,
@@ -430,14 +437,17 @@ export function createGuestbookRouter(db: Db) {
       .prepare(
         `SELECT n.id, n.recipient_id, n.actor_id, n.kind, n.target_owner_id,
                 n.guestbook_id, n.guestbook_root_id, n.item_id, n.item_comment_id,
+                n.coord_id, n.coord_comment_id,
                 n.is_private, n.preview, n.is_read, n.created_at,
                 actor.nickname AS actor_nickname, actor.avatar_url AS actor_avatar,
                 owner.nickname AS target_owner_nickname,
-                wi.name AS item_name, wi.images_json AS item_images_json
+                wi.name AS item_name, wi.images_json AS item_images_json,
+                co.title AS coord_title, co.photos_json AS coord_photos_json
          FROM social_notifications n
          JOIN users actor ON actor.id = n.actor_id
          JOIN users owner ON owner.id = n.target_owner_id
          LEFT JOIN wardrobe_items wi ON wi.id = n.item_id
+         LEFT JOIN coords co ON co.id = n.coord_id
          WHERE n.recipient_id = ?
          ORDER BY n.is_read ASC, n.created_at DESC, n.id DESC
          LIMIT ?`,
@@ -452,6 +462,8 @@ export function createGuestbookRouter(db: Db) {
       guestbook_root_id: number | null;
       item_id: number | null;
       item_comment_id: number | null;
+      coord_id: number | null;
+      coord_comment_id: number | null;
       is_private: number;
       preview: string;
       is_read: number;
@@ -461,10 +473,13 @@ export function createGuestbookRouter(db: Db) {
       target_owner_nickname: string;
       item_name: string | null;
       item_images_json: string | null;
+      coord_title: string | null;
+      coord_photos_json: string | null;
     }>;
 
     const notifications = rows.map((r) => {
       const images = r.item_images_json ? safeJsonParseArray(r.item_images_json) : [];
+      const coordPhotos = r.coord_photos_json ? safeJsonParseArray(r.coord_photos_json) : [];
       return {
         id: r.id,
         recipient_id: r.recipient_id,
@@ -480,6 +495,10 @@ export function createGuestbookRouter(db: Db) {
         item_comment_id: r.item_comment_id,
         item_name: r.item_name ?? null,
         item_thumbnail: images[0] || '',
+        coord_id: r.coord_id,
+        coord_comment_id: r.coord_comment_id,
+        coord_title: r.coord_title ?? null,
+        coord_thumbnail: coordPhotos[0] || '',
         is_private: Boolean(r.is_private),
         preview: r.preview,
         is_read: Boolean(r.is_read),

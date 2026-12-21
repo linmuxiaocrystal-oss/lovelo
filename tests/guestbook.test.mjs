@@ -310,3 +310,147 @@ test('Migration adds parent_id and reply_to_user_id to legacy item_comments tabl
   assert.ok(cols.includes('reply_to_user_id'));
   migrated.close();
 });
+
+test('Coords likes, 2-level comment replies, notifications, privacy, and legacy migration', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lovelo-coord-social-test-'));
+  const dbPath = path.join(tmpDir, 'test.db');
+  const uploadsDir = path.join(tmpDir, 'uploads');
+  fs.mkdirSync(uploadsDir, { recursive: true });
+
+  const db = createDatabase(dbPath);
+  seedIfEmpty(db);
+
+  const app = createApp({ db, uploadsDir, basePath: '/lovelo' });
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}/lovelo`;
+
+  t.after(() => {
+    server.close();
+    db.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const alice = await registerUser(baseUrl, 'co_alice', '爱丽丝');
+  const bob = await registerUser(baseUrl, 'co_bob', '波波');
+  const carol = await registerUser(baseUrl, 'co_carol', '卡罗尔');
+
+  await makeFriends(bob.client, bob.user, alice.client, alice.user);
+  await makeFriends(carol.client, carol.user, alice.client, alice.user);
+
+  // Public & private coords
+  const pubCoordRes = await alice.client('/api/coords', {
+    method: 'POST',
+    body: JSON.stringify({ title: '周日茶会穿搭', occasion: '茶会', notes: '粉白配', is_private: false }),
+  });
+  assert.equal(pubCoordRes.status, 201);
+  const pubCoordId = pubCoordRes.json.coord.id;
+
+  const privCoordRes = await alice.client('/api/coords', {
+    method: 'POST',
+    body: JSON.stringify({ title: '私密试穿', is_private: true }),
+  });
+  assert.equal(privCoordRes.status, 201);
+  const privCoordId = privCoordRes.json.coord.id;
+
+  // Private coord rejects friend like/comment
+  const privLike = await bob.client(`/api/coords/${privCoordId}/like`, { method: 'POST' });
+  assert.equal(privLike.status, 404);
+  const privComment = await bob.client(`/api/coords/${privCoordId}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ content: '想看' }),
+  });
+  assert.equal(privComment.status, 404);
+
+  // Bob likes public coord -> counts update on friend wardrobe
+  const likeRes = await bob.client(`/api/coords/${pubCoordId}/like`, { method: 'POST' });
+  assert.equal(likeRes.status, 200);
+  assert.equal(likeRes.json.liked, true);
+  assert.equal(likeRes.json.like_count, 1);
+
+  const bobViewWardrobe = await bob.client(`/api/friends/${alice.user.id}/wardrobe`);
+  const bobSeenCoord = bobViewWardrobe.json.coords.find((c) => c.id === pubCoordId);
+  assert.equal(bobSeenCoord.like_count, 1);
+  assert.equal(bobSeenCoord.liked_by_me, true);
+
+  // Bob comments -> Carol replies to Bob -> Bob replies to Carol (flattens to root)
+  const rootRes = await bob.client(`/api/coords/${pubCoordId}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ content: '这套搭配太甜了！' }),
+  });
+  assert.equal(rootRes.status, 201);
+  const rootComment = rootRes.json.comment;
+
+  const carolRepRes = await carol.client(`/api/coords/${pubCoordId}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({
+      content: '附议，鞋袜配得也好好',
+      parent_id: rootComment.id,
+      reply_to_user_id: bob.user.id,
+    }),
+  });
+  assert.equal(carolRepRes.status, 201);
+  const carolRep = carolRepRes.json.comment;
+  assert.equal(carolRep.parent_id, rootComment.id);
+  assert.equal(carolRep.reply_to_nickname, '波波');
+
+  const bobRepRes = await bob.client(`/api/coords/${pubCoordId}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({
+      content: '谢谢你~',
+      parent_id: carolRep.id,
+      reply_to_user_id: carol.user.id,
+    }),
+  });
+  assert.equal(bobRepRes.status, 201);
+  assert.equal(bobRepRes.json.comment.parent_id, rootComment.id);
+  assert.equal(bobRepRes.json.comment.reply_to_nickname, '卡罗尔');
+
+  // Notifications created for Alice (coord_comment & coord_comment_reply)
+  const aliceNotifs = await alice.client('/api/notifications');
+  assert.ok(aliceNotifs.json.notifications.some((n) => n.kind === 'coord_comment' && n.coord_id === pubCoordId));
+  assert.ok(aliceNotifs.json.notifications.some((n) => n.kind === 'coord_comment_reply' && n.coord_id === pubCoordId));
+
+  // Unrelated user cannot delete Bob's root comment
+  const carolDel = await carol.client(`/api/coords/${pubCoordId}/comments/${rootComment.id}`, { method: 'DELETE' });
+  assert.equal(carolDel.status, 403);
+
+  // Owner deletes root comment -> cascades replies and notifications
+  const aliceDel = await alice.client(`/api/coords/${pubCoordId}/comments/${rootComment.id}`, { method: 'DELETE' });
+  assert.equal(aliceDel.status, 200);
+  const detailAfter = await alice.client(`/api/coords/${pubCoordId}`);
+  assert.equal(detailAfter.json.comments.length, 0);
+  assert.equal(detailAfter.json.coord.comment_count, 0);
+
+  // Legacy social_notifications migration adds coord_id and coord_comment_id
+  const legacyDbPath = path.join(tmpDir, 'legacy_notif.db');
+  const { DatabaseSync } = await import('node:sqlite');
+  const legacy = new DatabaseSync(legacyDbPath);
+  legacy.exec(`
+    CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, nickname TEXT NOT NULL, avatar_url TEXT NOT NULL DEFAULT '', bio TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT 'user', friend_code TEXT UNIQUE NOT NULL, share_slug TEXT UNIQUE NOT NULL, public_share_enabled INTEGER NOT NULL DEFAULT 1, hide_prices_from_friends INTEGER NOT NULL DEFAULT 0, is_demo INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+    CREATE TABLE social_notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recipient_id INTEGER NOT NULL,
+      actor_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      target_owner_id INTEGER NOT NULL,
+      guestbook_id INTEGER,
+      guestbook_root_id INTEGER,
+      item_id INTEGER,
+      item_comment_id INTEGER,
+      is_private INTEGER NOT NULL DEFAULT 0,
+      preview TEXT NOT NULL DEFAULT '',
+      is_read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+  `);
+  legacy.close();
+
+  const migrated = createDatabase(legacyDbPath);
+  const notifCols = migrated.prepare('PRAGMA table_info(social_notifications)').all().map((c) => c.name);
+  assert.ok(notifCols.includes('coord_id'));
+  assert.ok(notifCols.includes('coord_comment_id'));
+  migrated.close();
+});

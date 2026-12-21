@@ -44,6 +44,10 @@ function describeNotification(n: SocialNotification, myId?: number): string {
       return `评论了你的单品「${n.item_name || '单品'}」`;
     case 'item_comment_reply':
       return `在「${n.item_name || '单品'}」回复了你`;
+    case 'coord_comment':
+      return `评论了你的穿搭「${n.coord_title || '穿搭日记'}」`;
+    case 'coord_comment_reply':
+      return `在穿搭「${n.coord_title || '穿搭日记'}」回复了你`;
     default:
       return '给你发来了新消息';
   }
@@ -208,6 +212,16 @@ export function FriendsPage() {
       }
       return;
     }
+    if (notif.kind === 'coord_comment' || notif.kind === 'coord_comment_reply') {
+      if (notif.coord_id) {
+        if (user && notif.target_owner_id === user.id) {
+          navigate(`/coords?coord=${notif.coord_id}`);
+        } else {
+          navigate(`/friends/${notif.target_owner_id}?tab=coords&coord=${notif.coord_id}`);
+        }
+      }
+      return;
+    }
     if (notif.item_id) {
       if (user && notif.target_owner_id === user.id) {
         navigate(`/?item=${notif.item_id}`);
@@ -227,6 +241,12 @@ export function FriendsPage() {
         await api.postGuestbookMessage(notif.target_owner_id, {
           content,
           parent_id: notif.guestbook_root_id || notif.guestbook_id,
+          reply_to_user_id: notif.actor_id,
+        });
+      } else if (notif.kind === 'coord_comment' || notif.kind === 'coord_comment_reply') {
+        if (!notif.coord_id) throw new Error('无法定位要回复的穿搭日记');
+        await api.addCoordComment(notif.coord_id, content, {
+          parent_id: notif.coord_comment_id,
           reply_to_user_id: notif.actor_id,
         });
       } else if (notif.item_id) {
@@ -687,10 +707,10 @@ export function FriendsPage() {
                             </div>
                           </div>
 
-                          {n.item_thumbnail && (
+                          {(n.item_thumbnail || n.coord_thumbnail) && (
                             <img
-                              src={assetUrl(n.item_thumbnail)}
-                              alt={n.item_name || ''}
+                              src={assetUrl(n.item_thumbnail || n.coord_thumbnail)}
+                              alt={n.item_name || n.coord_title || ''}
                               className="w-12 h-12 rounded-xl object-cover border border-[var(--border-lace)] bg-white shrink-0 hidden sm:block"
                             />
                           )}

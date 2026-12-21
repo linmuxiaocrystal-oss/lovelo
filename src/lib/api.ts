@@ -98,7 +98,9 @@ export type SocialNotificationKind =
   | 'guestbook_new'
   | 'guestbook_reply'
   | 'item_comment'
-  | 'item_comment_reply';
+  | 'item_comment_reply'
+  | 'coord_comment'
+  | 'coord_comment_reply';
 
 export interface SocialNotification {
   id: number;
@@ -115,6 +117,10 @@ export interface SocialNotification {
   item_comment_id: number | null;
   item_name: string | null;
   item_thumbnail: string;
+  coord_id: number | null;
+  coord_comment_id: number | null;
+  coord_title: string | null;
+  coord_thumbnail: string;
   is_private: boolean;
   preview: string;
   is_read: boolean;
@@ -136,6 +142,19 @@ export interface CoordItemSummary {
   is_private: boolean;
 }
 
+export interface CoordComment {
+  id: number;
+  coord_id: number;
+  user_id: number;
+  parent_id?: number | null;
+  reply_to_user_id?: number | null;
+  reply_to_nickname?: string | null;
+  content: string;
+  created_at: string;
+  author_nickname: string;
+  author_avatar: string;
+}
+
 export interface CoordEntry {
   id: number;
   user_id: number;
@@ -147,6 +166,9 @@ export interface CoordEntry {
   is_private: boolean;
   is_demo: boolean;
   items: CoordItemSummary[];
+  like_count: number;
+  comment_count: number;
+  liked_by_me: boolean;
   created_at: string;
 }
 
@@ -611,6 +633,25 @@ export const api = {
   updateCoord: (id: number, payload: Record<string, unknown>) =>
     request<{ coord: CoordEntry }>(`/coords/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deleteCoord: (id: number) => request<{ ok: boolean }>(`/coords/${id}`, { method: 'DELETE' }),
+  getCoordDetail: (id: number) =>
+    request<{ coord: CoordEntry; owner: UserPublic; comments: CoordComment[] }>(`/coords/${id}`),
+  toggleCoordLike: (coordId: number) =>
+    request<{ liked: boolean; like_count: number }>(`/coords/${coordId}/like`, { method: 'POST' }),
+  addCoordComment: (
+    coordId: number,
+    content: string,
+    options?: { parent_id?: number | null; reply_to_user_id?: number | null },
+  ) =>
+    request<{ comment: CoordComment }>(`/coords/${coordId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({
+        content,
+        parent_id: options?.parent_id ?? undefined,
+        reply_to_user_id: options?.reply_to_user_id ?? undefined,
+      }),
+    }),
+  deleteCoordComment: (coordId: number, commentId: number) =>
+    request<{ ok: boolean }>(`/coords/${coordId}/comments/${commentId}`, { method: 'DELETE' }),
 
   listFriends: () =>
     request<{

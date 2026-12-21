@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
-import { ArrowLeft, Heart, Lock } from 'lucide-react';
+import { ArrowLeft, Heart, Lock, MessageCircleHeart } from 'lucide-react';
+import { CoordDetailModal } from '../components/CoordDetailModal';
 import { CornerFlourishes } from '../components/DollhouseDecor';
 import { GuestbookBoard } from '../components/GuestbookBoard';
 import { ItemDetailModal } from '../components/ItemDetailModal';
@@ -34,6 +35,7 @@ export function FriendWardrobePage() {
   );
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedItem, setSelectedItem] = useState<WardrobeItem | null>(null);
+  const [selectedCoord, setSelectedCoord] = useState<CoordEntry | null>(null);
   const [mobileCols, setMobileCols] = useMobileCols();
 
   useEffect(() => {
@@ -57,6 +59,32 @@ export function FriendWardrobePage() {
     next.delete('item');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, loading, items]);
+
+  useEffect(() => {
+    const rawCoord = searchParams.get('coord');
+    if (!rawCoord || loading || coords.length === 0) return;
+    const targetId = Number(rawCoord);
+    if (!Number.isInteger(targetId)) return;
+    const found = coords.find((c) => c.id === targetId);
+    if (found) {
+      setSelectedCoord(found);
+      setTab('coords');
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('coord');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, loading, coords]);
+
+  const handleToggleCoordLike = async (coord: CoordEntry) => {
+    try {
+      const res = await api.toggleCoordLike(coord.id);
+      const updated = { ...coord, liked_by_me: res.liked, like_count: res.like_count };
+      setCoords((prev) => prev.map((c) => (c.id === coord.id ? updated : c)));
+      if (selectedCoord?.id === coord.id) setSelectedCoord(updated);
+    } catch {
+      // ignore silently
+    }
+  };
 
   const switchTab = (nextTab: 'items' | 'coords' | 'guestbook') => {
     setTab(nextTab);
@@ -354,7 +382,11 @@ export function FriendWardrobePage() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {coords.map((c) => (
-                  <article key={c.id} className="lace-card overflow-hidden flex flex-col sm:flex-row">
+                  <article
+                    key={c.id}
+                    onClick={() => setSelectedCoord(c)}
+                    className="lace-card lace-card-interactive overflow-hidden flex flex-col sm:flex-row cursor-pointer"
+                  >
                     <div className="sm:w-44 aspect-square bg-[var(--surface-soft)] shrink-0">
                       <img
                         src={assetUrl(
@@ -364,12 +396,47 @@ export function FriendWardrobePage() {
                         className="w-full h-full object-cover"
                       />
                     </div>
-                    <div className="p-4 flex-1 space-y-2">
-                      <div className="text-xs text-[var(--ink-muted)] tabular-nums">
-                        {c.worn_date} {c.occasion ? `· ${c.occasion}` : ''}
+                    <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                      <div className="space-y-1.5">
+                        <div className="text-xs text-[var(--ink-muted)] tabular-nums">
+                          {c.worn_date} {c.occasion ? `· ${c.occasion}` : ''}
+                        </div>
+                        <h3 className="font-display text-xl font-bold">{c.title}</h3>
+                        {c.notes && <p className="text-sm text-[var(--ink-muted)] line-clamp-2">{c.notes}</p>}
+                        {c.items.length > 0 && (
+                          <p className="text-xs text-[var(--ink-muted)]">关联单品 {c.items.length} 件</p>
+                        )}
                       </div>
-                      <h3 className="font-display text-xl font-bold">{c.title}</h3>
-                      {c.notes && <p className="text-sm text-[var(--ink-muted)]">{c.notes}</p>}
+
+                      <div className="pt-2 border-t border-dotted border-[var(--gold)]/60 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleCoordLike(c);
+                          }}
+                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                            c.liked_by_me
+                              ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                              : 'bg-[var(--surface-soft)] text-[var(--ink-muted)] border-[var(--border-lace)] hover:bg-[var(--surface-blush)]'
+                          }`}
+                        >
+                          <Heart className={`w-3.5 h-3.5 ${c.liked_by_me ? 'fill-current' : ''}`} />
+                          <span className="tabular-nums">{c.like_count ?? 0}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedCoord(c);
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-white/90 border border-[var(--border-lace)] text-[var(--accent-hover)] hover:bg-[var(--surface-blush)] cursor-pointer transition-colors"
+                        >
+                          <MessageCircleHeart className="w-3.5 h-3.5" />
+                          <span>留言 / 回复</span>
+                          <span className="tabular-nums">({c.comment_count ?? 0})</span>
+                        </button>
+                      </div>
                     </div>
                   </article>
                 ))}
@@ -389,6 +456,20 @@ export function FriendWardrobePage() {
             onUpdated={(updated) => {
               setSelectedItem(updated);
               setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {selectedCoord && owner && (
+          <CoordDetailModal
+            coord={selectedCoord}
+            ownerNickname={owner.nickname}
+            onClose={() => setSelectedCoord(null)}
+            onUpdated={(updated) => {
+              setSelectedCoord(updated);
+              setCoords((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
             }}
           />
         )}
