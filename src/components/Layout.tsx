@@ -189,7 +189,7 @@ export function Layout({
               {user && (
                 <NavLink
                   to="/me"
-                  className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-[var(--gold)] bg-[var(--surface-soft)] hover:bg-[var(--surface-blush)] transition-colors duration-[260ms] ease-[var(--ease-ios)]"
+                  className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-transparent bg-[var(--surface-blush)]/78 hover:bg-[var(--surface-blush)] transition-colors duration-[260ms] ease-[var(--ease-ios)]"
                 >
                   {user.avatar_url ? (
                     <img

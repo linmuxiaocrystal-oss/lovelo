@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
 import { Heart, Lock, Plus, Search, Sparkles } from 'lucide-react';
-import { CornerFlourishes } from '../components/DollhouseDecor';
 import { FadeImage } from '../components/FadeImage';
 import { useFeedback } from '../components/FeedbackProvider';
 import { ImageLightbox } from '../components/ImageLightbox';
@@ -63,9 +62,8 @@ function WardrobeCard({
       } ${pressing ? 'longpress-card-pressing' : ''}`}
       style={{ WebkitTouchCallout: 'none', '--stagger-i': Math.min(index, 6) } as CSSProperties}
     >
-      <CornerFlourishes compact={isCompact3} />
       <div
-        className={`overflow-hidden border border-[var(--border-lace)] sm:border-2 bg-white/95 ${
+        className={`overflow-hidden bg-[var(--surface-soft)] ${
           isCompact3
             ? 'aspect-[4/5] sm:aspect-square rounded-t-[32px] sm:rounded-t-[84px] rounded-b-[11px] sm:rounded-b-[18px]'
             : 'aspect-square rounded-t-[60px] sm:rounded-t-[84px] rounded-b-[16px] sm:rounded-b-[18px]'
@@ -103,7 +101,7 @@ function WardrobeCard({
         </div>
 
         <div
-          className={`border-t border-dotted border-[var(--gold)] flex items-center justify-center flex-wrap ${
+          className={`border-t border-[var(--border-lace)]/55 flex items-center justify-center flex-wrap ${
             isCompact3
               ? 'pt-1 sm:pt-2 gap-x-1 sm:gap-x-2 gap-y-0.5 text-[10px] sm:text-xs'
               : 'pt-2 gap-x-2 gap-y-1 text-xs'
@@ -407,7 +405,7 @@ export function WardrobePage() {
         </div>
 
         {/* Filter & Search Bar */}
-        <div className="lace-card p-3 sm:p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
           <div className="flex items-center gap-2 flex-1">
             <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -416,7 +414,7 @@ export function WardrobePage() {
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="搜索裙子名称、品牌、备注..."
-                className="w-full pl-9 pr-3.5 py-2 rounded-full border border-[var(--border-lace)] bg-[var(--surface-soft)] focus:bg-white focus:outline-none focus:border-[var(--accent)] text-sm"
+                className="w-full pl-9 pr-3.5 py-2 rounded-full border border-[var(--border-lace)]/75 bg-white/90 shadow-2xs focus:bg-white focus:outline-none focus:border-[var(--accent)] text-sm"
               />
             </div>
             <MobileColsToggle value={mobileCols} onChange={setMobileCols} />
@@ -427,7 +425,7 @@ export function WardrobePage() {
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
               aria-label="按品类筛选"
-              className="px-3 py-2 rounded-full border border-[var(--border-lace)] bg-white text-sm text-[var(--ink)]"
+              className="px-3 py-2 rounded-full border border-[var(--border-lace)]/75 bg-white/90 shadow-2xs text-sm text-[var(--ink)]"
             >
               <option value="all">全部品类</option>
               {CATEGORIES.map((c) => (
@@ -441,7 +439,7 @@ export function WardrobePage() {
               value={colorFilter}
               onChange={(e) => setColorFilter(e.target.value)}
               aria-label="按色系筛选"
-              className="px-3 py-2 rounded-full border border-[var(--border-lace)] bg-white text-sm text-[var(--ink)]"
+              className="px-3 py-2 rounded-full border border-[var(--border-lace)]/75 bg-white/90 shadow-2xs text-sm text-[var(--ink)]"
             >
               <option value="all">全部色系</option>
               {COLOR_SWATCHES.map((c) => (
@@ -455,7 +453,7 @@ export function WardrobePage() {
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               aria-label="排序方式"
-              className="px-3 py-2 rounded-full border border-[var(--border-lace)] bg-white text-sm text-[var(--ink)]"
+              className="px-3 py-2 rounded-full border border-[var(--border-lace)]/75 bg-white/90 shadow-2xs text-sm text-[var(--ink)]"
             >
               {SORT_OPTIONS.map((s) => (
                 <option key={s.value} value={s.value}>

@@ -14,7 +14,7 @@ import { useAuth } from '../context/AuthContext';
 import { api, type GuestbookMessage, type GuestbookReply } from '../lib/api';
 import { assetUrl } from '../lib/config';
 import { IOS_PANEL_FADE } from '../lib/motion';
-import { CornerFlourishes, PearlDivider } from './DollhouseDecor';
+import { PearlDivider } from './DollhouseDecor';
 import { useFeedback } from './FeedbackProvider';
 
 export function formatMessageTime(iso: string): string {
@@ -251,7 +251,6 @@ export function GuestbookBoard({
     <div className="space-y-4">
       {/* Composer */}
       <form onSubmit={handleSubmitRoot} className="dollhouse-card p-4 sm:p-5 space-y-3">
-        <CornerFlourishes compact />
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
             <MessageCircleHeart className="w-4 h-4 text-[var(--accent)]" />
@@ -272,7 +271,7 @@ export function GuestbookBoard({
                 ? `写一条悄悄话，仅你和 ${ownerNickname} 可见...`
                 : '夸夸裙子、约茶会、或者打个招呼吧~'
           }
-          className="w-full px-3.5 py-2.5 rounded-2xl border border-[var(--border-lace)] bg-[var(--surface-soft)] focus:bg-white focus:outline-none focus:border-[var(--accent)] text-sm resize-none leading-relaxed"
+          className="w-full px-3.5 py-2.5 rounded-2xl border border-transparent bg-[var(--surface-soft)] focus:bg-white focus:outline-none focus:border-[var(--accent)] text-sm resize-none leading-relaxed"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -345,8 +344,6 @@ export function GuestbookBoard({
                   msg.is_pinned ? 'bg-[#FFFBF4]' : ''
                 }`}
               >
-                <CornerFlourishes compact />
-
                 {/* Root header */}
                 <div className="flex items-start gap-3">
                   <AvatarThumb avatar={msg.author_avatar} nickname={msg.author_nickname} />
@@ -427,7 +424,7 @@ export function GuestbookBoard({
                 {msg.replies.length > 0 && (
                   <div className="pl-3 sm:pl-11 space-y-2">
                     <PearlDivider />
-                    <div className="space-y-2 rounded-2xl bg-[var(--surface-soft)]/80 border border-[var(--border-lace)] p-2.5 sm:p-3">
+                    <div className="space-y-2 rounded-2xl bg-[var(--surface-soft)]/85 p-2.5 sm:p-3">
                       {msg.replies.map((rep) => {
                         const canDeleteReply = isOwner || user?.id === rep.author_id;
                         const isReplyByOwner = rep.author_id === ownerId;

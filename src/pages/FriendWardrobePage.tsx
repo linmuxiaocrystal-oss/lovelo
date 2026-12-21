@@ -145,7 +145,7 @@ export function FriendWardrobePage() {
         ) : (
           <>
             {/* Friend Profile Header */}
-            <div className="dollhouse-card p-5 sm:p-6 bg-[var(--surface-blush)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="dollhouse-card hero-card p-5 sm:p-6 bg-[var(--surface-blush)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <CornerFlourishes />
               <div className="flex items-center gap-4">
                 {owner.avatar_url ? (
@@ -174,7 +174,7 @@ export function FriendWardrobePage() {
                 </div>
               </div>
 
-              <div className="inline-flex p-1 rounded-full bg-white/90 border border-[var(--border-lace)] self-start max-w-full overflow-x-auto no-scrollbar">
+              <div className="inline-flex p-1 rounded-full bg-white/85 self-start max-w-full overflow-x-auto no-scrollbar">
                 <button
                   type="button"
                   onClick={() => switchTab('items')}
@@ -287,9 +287,8 @@ export function FriendWardrobePage() {
                           }`}
                           style={{ '--stagger-i': Math.min(index, 6) } as CSSProperties}
                         >
-                          <CornerFlourishes compact={isCompact3} />
                           <div
-                            className={`overflow-hidden border border-[var(--border-lace)] sm:border-2 bg-white/95 ${
+                            className={`overflow-hidden bg-[var(--surface-soft)] ${
                               isCompact3
                                 ? 'aspect-[4/5] sm:aspect-square rounded-t-[32px] sm:rounded-t-[84px] rounded-b-[11px] sm:rounded-b-[18px]'
                                 : 'aspect-square rounded-t-[60px] sm:rounded-t-[84px] rounded-b-[16px] sm:rounded-b-[18px]'
@@ -326,7 +325,7 @@ export function FriendWardrobePage() {
                             </div>
 
                             <div
-                              className={`border-t border-dotted border-[var(--gold)] flex items-center justify-center flex-wrap ${
+                              className={`border-t border-[var(--border-lace)]/55 flex items-center justify-center flex-wrap ${
                                 isCompact3 ? 'pt-1 sm:pt-2 gap-1 sm:gap-2 text-[10px] sm:text-xs' : 'pt-2 gap-2 text-xs'
                               }`}
                             >

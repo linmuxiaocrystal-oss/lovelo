@@ -283,7 +283,7 @@ export function FriendsPage() {
               亲友
             </h1>
 
-            <div className="inline-flex p-1 rounded-full bg-white/90 border border-[var(--border-lace)] max-w-full overflow-x-auto no-scrollbar">
+            <div className="inline-flex p-1 rounded-full bg-[var(--surface-blush)]/75 max-w-full overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => switchTab('friends')}
@@ -625,7 +625,6 @@ export function FriendsPage() {
                           !n.is_read ? 'bg-[#FFF7F9]' : ''
                         }`}
                       >
-                        <CornerFlourishes compact />
                         <div className="flex items-start gap-3">
                           <div className="relative shrink-0">
                             {n.actor_avatar ? (
@@ -666,7 +665,7 @@ export function FriendsPage() {
                             </div>
 
                             {n.preview && (
-                              <p className="text-sm text-[var(--ink)] bg-white/85 px-3 py-2 rounded-xl border border-[var(--border-lace)] break-words">
+                              <p className="text-sm text-[var(--ink)] bg-[var(--surface-soft)]/75 px-3 py-2 rounded-xl break-words">
                                 “{n.preview}”
                               </p>
                             )}

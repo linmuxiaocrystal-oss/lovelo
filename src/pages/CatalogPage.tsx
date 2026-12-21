@@ -370,7 +370,7 @@ export function CatalogPage() {
         )}
 
         {/* Filter Bar */}
-        <div className="lace-card p-3 sm:p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
           <div className="flex items-center gap-2 flex-1">
             <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -379,7 +379,7 @@ export function CatalogPage() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="搜款式名称、品牌、色系..."
-                className="w-full pl-9 pr-3.5 py-2 rounded-full border border-[var(--border-lace)] bg-[var(--surface-soft)] focus:bg-white focus:outline-none focus:border-[var(--accent)] text-sm"
+                className="w-full pl-9 pr-3.5 py-2 rounded-full border border-[var(--border-lace)]/75 bg-white/90 shadow-2xs focus:bg-white focus:outline-none focus:border-[var(--accent)] text-sm"
               />
             </div>
             <MobileColsToggle value={mobileCols} onChange={setMobileCols} />
@@ -389,7 +389,7 @@ export function CatalogPage() {
             <select
               value={brandFilter}
               onChange={(e) => setBrandFilter(e.target.value)}
-              className="px-3 py-2 rounded-full border border-[var(--border-lace)] bg-white text-sm"
+              className="px-3 py-2 rounded-full border border-[var(--border-lace)]/75 bg-white/90 shadow-2xs text-sm"
             >
               <option value="all">全部品牌</option>
               {brands.map((b) => (
@@ -402,7 +402,7 @@ export function CatalogPage() {
             <select
               value={catFilter}
               onChange={(e) => setCatFilter(e.target.value)}
-              className="px-3 py-2 rounded-full border border-[var(--border-lace)] bg-white text-sm"
+              className="px-3 py-2 rounded-full border border-[var(--border-lace)]/75 bg-white/90 shadow-2xs text-sm"
             >
               <option value="all">全部品类</option>
               {CATEGORIES.map((c) => (
@@ -448,9 +448,8 @@ export function CatalogPage() {
                   }`}
                   style={{ '--stagger-i': Math.min(index, 6) } as CSSProperties}
                 >
-                  <CornerFlourishes compact={isCompact3} />
                   <div
-                    className={`overflow-hidden border border-[var(--border-lace)] sm:border-2 bg-[var(--surface-soft)] ${
+                    className={`overflow-hidden bg-[var(--surface-soft)] ${
                       isCompact3
                         ? 'aspect-[4/5] sm:aspect-square rounded-t-[32px] sm:rounded-t-[84px] rounded-b-[11px] sm:rounded-b-[18px]'
                         : 'aspect-square rounded-t-[60px] sm:rounded-t-[84px] rounded-b-[16px] sm:rounded-b-[18px]'
@@ -484,7 +483,7 @@ export function CatalogPage() {
                     </div>
 
                     <div
-                      className={`border-t border-dotted border-[var(--gold)] flex items-center justify-center flex-wrap ${
+                      className={`border-t border-[var(--border-lace)]/55 flex items-center justify-center flex-wrap ${
                         isCompact3
                           ? 'pt-1 sm:pt-2 gap-x-1 sm:gap-x-2 text-[10px] sm:text-xs'
                           : 'pt-2 gap-x-2 text-xs'

@@ -61,7 +61,7 @@ export function ProfilePage() {
     <Layout>
       <div className="max-w-2xl mx-auto space-y-5">
         {/* Profile Summary Card */}
-        <section className="dollhouse-card p-5 sm:p-6 bg-[var(--surface-blush)] space-y-4">
+        <section className="dollhouse-card hero-card p-5 sm:p-6 bg-[var(--surface-blush)] space-y-4">
           <CornerFlourishes />
           <div className="flex items-center gap-4">
             <Link
@@ -73,10 +73,10 @@ export function ProfilePage() {
                 <img
                   src={assetUrl(user.avatar_url)}
                   alt={user.nickname}
-                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-[var(--gold)] bg-white"
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-white shadow-sm bg-white"
                 />
               ) : (
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white border-2 border-[var(--gold)] text-[var(--accent-hover)] font-display text-3xl font-bold flex items-center justify-center">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white border-2 border-white shadow-sm text-[var(--accent-hover)] font-display text-3xl font-bold flex items-center justify-center">
                   {user.nickname.slice(0, 1)}
                 </div>
               )}
@@ -100,14 +100,14 @@ export function ProfilePage() {
                 <button
                   type="button"
                   onClick={copyFriendCode}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[var(--border-lace)] text-xs font-semibold text-[var(--accent-hover)] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 text-xs font-semibold text-[var(--accent-hover)] cursor-pointer hover:bg-white transition-colors"
                 >
                   <span className="tabular-nums">好友码 {user.friend_code}</span>
                   {copiedCode ? <Check className="w-3.5 h-3.5 text-[#4F8B6D]" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
                 <Link
                   to="/me/invites"
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[var(--border-lace)] text-xs font-semibold text-[var(--accent-hover)] hover:bg-[var(--surface-soft)] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 text-xs font-semibold text-[var(--accent-hover)] hover:bg-white transition-colors"
                 >
                   <BowMark className="w-3.5 h-3.5" />
                   <span className="tabular-nums">{user.bows ?? 0} 蝴蝶结</span>
@@ -118,24 +118,24 @@ export function ProfilePage() {
 
           <PearlDivider />
 
-          <div className="grid grid-cols-4 gap-2 text-center">
-            <Link to="/" className="bg-white/85 rounded-2xl py-2.5 px-1 border border-[var(--border-lace)]">
+          <div className="grid grid-cols-4 divide-x divide-[var(--border-lace)]/70 rounded-2xl bg-white/75 py-2.5 text-center">
+            <Link to="/" className="px-1 hover:bg-white/60 transition-colors rounded-l-2xl">
               <div className="font-bold text-base sm:text-lg text-[var(--accent-hover)] tabular-nums">
                 {stats?.counts.owned ?? 0}
               </div>
               <div className="text-xs text-[var(--ink-muted)]">在柜单品</div>
             </Link>
-            <Link to="/ledger" className="bg-white/85 rounded-2xl py-2.5 px-1 border border-[var(--border-lace)]">
+            <Link to="/ledger" className="px-1 hover:bg-white/60 transition-colors">
               <div className="font-bold text-base sm:text-lg text-[#B3752E] tabular-nums">
                 {stats?.counts.preorder ?? 0}
               </div>
               <div className="text-xs text-[var(--ink-muted)]">待补尾款</div>
             </Link>
-            <Link to="/coords" className="bg-white/85 rounded-2xl py-2.5 px-1 border border-[var(--border-lace)]">
+            <Link to="/coords" className="px-1 hover:bg-white/60 transition-colors">
               <div className="font-bold text-base sm:text-lg text-[var(--ink)] tabular-nums">{coordsCount}</div>
               <div className="text-xs text-[var(--ink-muted)]">穿搭日记</div>
             </Link>
-            <Link to="/friends" className="bg-white/85 rounded-2xl py-2.5 px-1 border border-[var(--border-lace)]">
+            <Link to="/friends" className="px-1 hover:bg-white/60 transition-colors rounded-r-2xl">
               <div className="font-bold text-base sm:text-lg text-[var(--ink)] tabular-nums">{friendsCount}</div>
               <div className="text-xs text-[var(--ink-muted)]">互关亲友</div>
             </Link>
